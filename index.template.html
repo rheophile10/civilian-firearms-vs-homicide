@@ -1,0 +1,322 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Civilian firearms vs intentional homicide victims, by country</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  :root { color-scheme: light dark; }
+  body { font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+         max-width: 1200px; margin: 2rem auto; padding: 0 1rem; line-height: 1.4; }
+  h1 { font-size: 1.5rem; margin-bottom: 0.25rem; }
+  .sub { color: #666; margin-bottom: 1.5rem; }
+  .chart-card { margin: 2rem 0 3rem; }
+  .chart-card h2 { font-size: 1.15rem; margin: 0 0 0.25rem; }
+  .chart-card .meta { font-size: 0.85rem; color: #666; margin-bottom: 0.5rem; }
+  .chart-wrap { position: relative; height: 480px; width: 100%; overflow-x: auto; }
+  .chart-wrap > canvas { display: block; }
+  .controls { font-size: 0.9rem; margin: 0.5rem 0; }
+  .controls label { margin-right: 1rem; }
+  .controls .hint { color: #666; font-size: 0.85rem; margin-top: 0.5rem; max-width: 60ch; }
+  footer { font-size: 0.85rem; color: #555; border-top: 1px solid #ddd;
+           padding-top: 1rem; margin-top: 2rem; }
+  footer a { color: inherit; }
+  .provenance { font-size: 0.9rem; background: #f6f6f6; border: 1px solid #ddd;
+                border-radius: 6px; padding: 0.75rem 1rem; margin: 1rem 0 2rem; }
+  @media (prefers-color-scheme: dark) {
+    .provenance { background: #222; border-color: #444; }
+  }
+  .provenance ul { margin: 0.5rem 0 0; padding-left: 1.25rem; }
+  .provenance li + li { margin-top: 0.5rem; }
+</style>
+</head>
+<body>
+
+<h1>Civilian firearms (2017) and intentional-homicide victims (latest year), by country</h1>
+<p class="sub">Bar charts. X axis: country. Y axis: count. Hover any bar for the underlying value.</p>
+
+<aside class="provenance">
+  <strong>Where this data came from</strong>
+  <ul>
+    <li><strong>Civilian firearms</strong> — Small Arms Survey, 2018 briefing-paper Annexe (REV1):
+      <a href="https://www.smallarmssurvey.org/sites/default/files/SAS-BP-Civilian-held-firearms-annexe-REV1.pdf" target="_blank" rel="noopener">SAS-BP-Civilian-held-firearms-annexe-REV1.pdf</a>.
+      Field used: <em>Estimate of firearms in civilian possession</em> (2017). Parsed locally with <code>pdfplumber</code>.</li>
+    <li><strong>Intentional homicide</strong> — UNODC dataUNODC, report page
+      <a href="https://data.unodc.org/datareport/hom-victim" target="_blank" rel="noopener">data.unodc.org/datareport/hom-victim</a>.
+      The xlsx that page currently links to (<code>2026-04/data_cts_intentional_homicide.xlsx</code>) is <strong>corrupted on UNODC's server</strong> (entropy ~8.0, no spreadsheet header; openpyxl and LibreOffice both refuse it).
+      We therefore used the <strong>previous release on the same UNODC server</strong>:
+      <a href="https://data.unodc.org/sites/dataportal.unodc.org/files/2025-11/data_cts_intentional_homicide.xlsx" target="_blank" rel="noopener">2025-11/data_cts_intentional_homicide.xlsx</a>.
+      Filter: indicator <em>Victims of intentional homicide</em>; dimension/sex/age = Total; unit = Counts; latest reported year per country (year shown in tooltip). Parsed locally with <code>openpyxl</code>.</li>
+  </ul>
+</aside>
+
+<div class="controls">
+  <label>Show top
+    <select id="top-n">
+      <option value="20">20</option>
+      <option value="40" selected>40</option>
+      <option value="80">80</option>
+      <option value="0">all</option>
+    </select>
+  </label>
+  <label>Min population (2017)
+    <select id="min-pop">
+      <option value="0" selected>no minimum</option>
+      <option value="100000">100,000</option>
+      <option value="500000">500,000</option>
+      <option value="1000000">1 million</option>
+      <option value="5000000">5 million</option>
+      <option value="10000000">10 million</option>
+      <option value="50000000">50 million</option>
+    </select>
+  </label>
+  <label>
+    <input type="checkbox" id="group-small">
+    Group below-threshold countries by sub-region
+  </label>
+  <div class="hint">Sorted by each chart's own metric, descending.
+    <strong style="color:#e25c5c">Canada</strong> and <strong style="color:#ff9800">United States</strong> are always pinned in regardless of the filters.
+    Raising the minimum population suppresses small jurisdictions whose per-capita rates swing wildly on a handful of cases.
+    With grouping on, those countries are aggregated into <strong style="color:#888">grey sub-region buckets</strong> (e.g. "Caribbean (small, n=12)") with summed numerator and denominator, so they still contribute to the picture without each tiny island having its own bar.
+  </div>
+</div>
+
+<section class="chart-card" hidden>
+  <h2>Civilian firearms in possession, 2017 (count)</h2>
+  <div class="meta">Source:
+    <a id="src-firearms" href="#" target="_blank" rel="noopener">Small Arms Survey, Annexe REV1</a>.
+    Field: <em>Estimate of firearms in civilian possession</em>.
+  </div>
+  <div class="chart-wrap"><canvas id="chart-firearms"></canvas></div>
+</section>
+
+<section class="chart-card">
+  <h2>Civilian firearms per 100 persons, 2017</h2>
+  <div class="meta">Source:
+    <a href="https://www.smallarmssurvey.org/sites/default/files/SAS-BP-Civilian-held-firearms-annexe-REV1.pdf" target="_blank" rel="noopener">Small Arms Survey, Annexe REV1</a>.
+    Field: <em>Estimate of civilian firearms per 100 persons</em>.
+  </div>
+  <div class="chart-wrap"><canvas id="chart-firearms-per100"></canvas></div>
+</section>
+
+<section class="chart-card" hidden>
+  <h2>Intentional homicide victims (count, latest reported year per country)</h2>
+  <div class="meta">Source:
+    <a id="src-homicides" href="#" target="_blank" rel="noopener">UNODC — Intentional Homicide</a>
+    (release: <span id="src-homicides-release"></span>).
+    Filter: indicator <em>Victims of intentional homicide</em>; dimension/sex/age = Total; unit = Counts.
+    Year per country shown in tooltip.
+  </div>
+  <div class="chart-wrap"><canvas id="chart-homicides"></canvas></div>
+</section>
+
+<section class="chart-card">
+  <h2>Intentional homicide victims per 100,000 persons</h2>
+  <div class="meta">
+    Numerator: UNODC homicide count (latest year per country).
+    Denominator: 2017 population from the Small Arms Survey annexe.
+    The two years can differ by a few years, so the rate is approximate; tooltip shows the homicide year used.
+  </div>
+  <div class="chart-wrap"><canvas id="chart-homicides-per100k"></canvas></div>
+</section>
+
+<footer>
+  <strong>Sources</strong>
+  <ul>
+    <li>Civilian firearms: <a href="https://www.smallarmssurvey.org/sites/default/files/SAS-BP-Civilian-held-firearms-annexe-REV1.pdf" target="_blank" rel="noopener">Small Arms Survey — Estimating Global Civilian-Held Firearms Numbers, Annexe (REV1)</a> (June 2018; 2017 data).</li>
+    <li>Homicide victims: <a href="https://data.unodc.org/datareport/hom-victim" target="_blank" rel="noopener">UNODC dataUNODC — Intentional Homicide</a>. The current page (2026-04 release) links to a corrupted xlsx; this page uses the byte-clean previous release: <a href="https://data.unodc.org/sites/dataportal.unodc.org/files/2025-11/data_cts_intentional_homicide.xlsx" target="_blank" rel="noopener">data_cts_intentional_homicide.xlsx (2025-11)</a>.</li>
+  </ul>
+</footer>
+
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
+<script id="payload" type="application/json">__DATA_JSON__</script>
+<script>
+  const payload = JSON.parse(document.getElementById('payload').textContent);
+
+  // Hook up the source links from the data so the URL of record lives in the JSON.
+  document.getElementById('src-firearms').href = payload.sources.firearms.url;
+  document.getElementById('src-homicides').href = payload.sources.homicides.url_file;
+  document.getElementById('src-homicides-release').textContent = payload.sources.homicides.release;
+
+  const BAR_DEFAULT = '#5b8def';        // blue, all other countries
+  const BAR_GROUP   = '#888888';        // grey, sub-region aggregate buckets
+  const HIGHLIGHTS = {
+    CAN: '#e25c5c',                     // red
+    USA: '#ff9800',                     // orange — distinct from blue & red
+  };
+
+  const charts = {};
+
+  // Aggregate a list of below-threshold countries into per-sub-region rows.
+  // The aggregate metric for per-capita fields is recomputed from summed
+  // numerator and summed population, *not* averaged across countries — that
+  // matches how a population-weighted regional rate should be computed.
+  function aggregateBySubregion(rows) {
+    const groups = {};
+    for (const r of rows) {
+      const key = r.subregion || r.region || 'Other';
+      if (!groups[key]) {
+        groups[key] = { subregion: key, members: [], pop: 0, firearms: 0, homicides: 0,
+                        firearms_n: 0, homicides_n: 0 };
+      }
+      const g = groups[key];
+      g.members.push(r);
+      if (r.population_2017 != null) g.pop += r.population_2017;
+      if (r.firearms_civilian_2017 != null) {
+        g.firearms += r.firearms_civilian_2017; g.firearms_n += 1;
+      }
+      if (r.homicides != null) {
+        g.homicides += r.homicides; g.homicides_n += 1;
+      }
+    }
+    return Object.values(groups).map(g => ({
+      iso3: 'GROUP_' + g.subregion,
+      country: `${g.subregion} (small, n=${g.members.length})`,
+      region: null,
+      subregion: g.subregion,
+      population_2017: g.pop || null,
+      firearms_civilian_2017: g.firearms_n ? g.firearms : null,
+      firearms_per_100: (g.firearms_n && g.pop) ? +(g.firearms / g.pop * 100).toFixed(2) : null,
+      homicides: g.homicides_n ? g.homicides : null,
+      homicides_year: null,
+      homicides_per_100k: (g.homicides_n && g.pop) ? +(g.homicides / g.pop * 100000).toFixed(2) : null,
+      _isGroup: true,
+      _memberCount: g.members.length,
+    }));
+  }
+
+  // Sort countries by `field` desc, drop nulls, apply min-population gate,
+  // keep top-N, and ensure all highlighted countries are present — appended
+  // if they'd otherwise be cut. Pinned countries bypass the population gate.
+  // When grouping is on, below-threshold countries are merged into sub-region
+  // aggregate rows rather than dropped.
+  function viewFor(field) {
+    const topN = parseInt(document.getElementById('top-n').value, 10);
+    const minPop = parseInt(document.getElementById('min-pop').value, 10) || 0;
+    const grouping = document.getElementById('group-small').checked;
+    const pinnedSet = new Set(Object.keys(HIGHLIGHTS));
+
+    const withField = payload.countries.filter(r => r[field] != null);
+
+    let display;
+    if (minPop <= 0) {
+      // No gate — show every country with the field; grouping is a no-op.
+      display = withField.slice();
+    } else {
+      const above = withField.filter(
+        r => pinnedSet.has(r.iso3) ||
+             (r.population_2017 != null && r.population_2017 >= minPop));
+      const below = withField.filter(
+        r => !pinnedSet.has(r.iso3) &&
+             (r.population_2017 == null || r.population_2017 < minPop));
+      display = grouping
+        ? above.concat(aggregateBySubregion(below).filter(g => g[field] != null))
+        : above;
+    }
+
+    display.sort((a, b) => b[field] - a[field]);
+    const top = topN > 0 ? display.slice(0, topN) : display;
+
+    // Even if pinned countries got filtered out (e.g. they lack the field),
+    // they should still appear if at all possible. They normally pass the
+    // gate above, so this is a safety net.
+    for (const iso of pinnedSet) {
+      if (!top.some(r => r.iso3 === iso)) {
+        const pinned = withField.find(r => r.iso3 === iso);
+        if (pinned) top.push(pinned);
+      }
+    }
+    return top;
+  }
+
+  function colorsFor(rows) {
+    return rows.map(r => HIGHLIGHTS[r.iso3] || (r._isGroup ? BAR_GROUP : BAR_DEFAULT));
+  }
+
+  function baseOpts(yLabel, formatValue) {
+    return {
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: {
+        legend: { display: false },
+        tooltip: {
+          callbacks: {
+            label: (ctx) => {
+              const v = ctx.parsed.y;
+              if (v == null) return 'no data';
+              return formatValue ? formatValue(v, ctx) : v.toLocaleString();
+            },
+          },
+        },
+      },
+      scales: {
+        x: { ticks: { autoSkip: false, maxRotation: 90, minRotation: 60, font: { size: 10 } } },
+        y: { beginAtZero: true, title: { display: true, text: yLabel },
+             ticks: { callback: (v) => Number(v).toLocaleString() } },
+      },
+    };
+  }
+
+  function drawChart(canvasId, rows, field, yLabel, formatValue) {
+    const canvas = document.getElementById(canvasId);
+    if (charts[canvasId]) charts[canvasId].destroy();
+    charts[canvasId] = new Chart(canvas, {
+      type: 'bar',
+      data: {
+        labels: rows.map(r => r.country),
+        datasets: [{
+          data: rows.map(r => r[field]),
+          backgroundColor: colorsFor(rows),
+        }],
+      },
+      options: baseOpts(yLabel, formatValue),
+    });
+    // Make the chart canvas wide enough so country labels don't crowd.
+    const minPxPerBar = 22;
+    canvas.parentElement.style.minWidth = Math.max(800, rows.length * minPxPerBar) + 'px';
+  }
+
+  function render() {
+    const fmtInt = (v) => Math.round(v).toLocaleString();
+    const fmtFloat = (v) => v.toLocaleString(undefined, { maximumFractionDigits: 2 });
+    const fmtHomicide = (v, ctx) => {
+      const row = ctx.chart.data.__rows[ctx.dataIndex];
+      const tag = row._isGroup ? `${row._memberCount} countries, mixed years` : row.homicides_year;
+      return `${fmtInt(v)} (${tag})`;
+    };
+    const fmtHomicideRate = (v, ctx) => {
+      const row = ctx.chart.data.__rows[ctx.dataIndex];
+      const tag = row._isGroup ? `${row._memberCount} countries, mixed years` : row.homicides_year;
+      return `${fmtFloat(v)} per 100k (${tag})`;
+    };
+
+    // Stash the row arrays on each chart so tooltip callbacks can access homicide_year.
+    const firearmRows = viewFor('firearms_civilian_2017');
+    drawChart('chart-firearms', firearmRows,
+              'firearms_civilian_2017', 'count of civilian firearms', fmtInt);
+    charts['chart-firearms'].data.__rows = firearmRows;
+
+    const firearmsPer100Rows = viewFor('firearms_per_100');
+    drawChart('chart-firearms-per100', firearmsPer100Rows,
+              'firearms_per_100', 'civilian firearms per 100 persons', fmtFloat);
+    charts['chart-firearms-per100'].data.__rows = firearmsPer100Rows;
+
+    const homicideRows = viewFor('homicides');
+    drawChart('chart-homicides', homicideRows,
+              'homicides', 'victims of intentional homicide', fmtHomicide);
+    charts['chart-homicides'].data.__rows = homicideRows;
+
+    const homicidesPer100kRows = viewFor('homicides_per_100k');
+    drawChart('chart-homicides-per100k', homicidesPer100kRows,
+              'homicides_per_100k', 'homicide victims per 100,000 persons', fmtHomicideRate);
+    charts['chart-homicides-per100k'].data.__rows = homicidesPer100kRows;
+  }
+
+  document.getElementById('top-n').addEventListener('change', render);
+  document.getElementById('min-pop').addEventListener('change', render);
+  document.getElementById('group-small').addEventListener('change', render);
+  render();
+</script>
+
+</body>
+</html>

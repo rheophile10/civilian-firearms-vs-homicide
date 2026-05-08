@@ -1,0 +1,3237 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Civilian firearms vs intentional homicide victims, by country</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  :root { color-scheme: light dark; }
+  body { font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+         max-width: 1200px; margin: 2rem auto; padding: 0 1rem; line-height: 1.4; }
+  h1 { font-size: 1.5rem; margin-bottom: 0.25rem; }
+  .sub { color: #666; margin-bottom: 1.5rem; }
+  .chart-card { margin: 2rem 0 3rem; }
+  .chart-card h2 { font-size: 1.15rem; margin: 0 0 0.25rem; }
+  .chart-card .meta { font-size: 0.85rem; color: #666; margin-bottom: 0.5rem; }
+  .chart-wrap { position: relative; height: 480px; width: 100%; overflow-x: auto; }
+  .chart-wrap > canvas { display: block; }
+  .controls { font-size: 0.9rem; margin: 0.5rem 0; }
+  .controls label { margin-right: 1rem; }
+  .controls .hint { color: #666; font-size: 0.85rem; margin-top: 0.5rem; max-width: 60ch; }
+  footer { font-size: 0.85rem; color: #555; border-top: 1px solid #ddd;
+           padding-top: 1rem; margin-top: 2rem; }
+  footer a { color: inherit; }
+  .provenance { font-size: 0.9rem; background: #f6f6f6; border: 1px solid #ddd;
+                border-radius: 6px; padding: 0.75rem 1rem; margin: 1rem 0 2rem; }
+  @media (prefers-color-scheme: dark) {
+    .provenance { background: #222; border-color: #444; }
+  }
+  .provenance ul { margin: 0.5rem 0 0; padding-left: 1.25rem; }
+  .provenance li + li { margin-top: 0.5rem; }
+</style>
+</head>
+<body>
+
+<h1>Civilian firearms (2017) and intentional-homicide victims (latest year), by country</h1>
+<p class="sub">Bar charts. X axis: country. Y axis: count. Hover any bar for the underlying value.</p>
+
+<aside class="provenance">
+  <strong>Where this data came from</strong>
+  <ul>
+    <li><strong>Civilian firearms</strong> — Small Arms Survey, 2018 briefing-paper Annexe (REV1):
+      <a href="https://www.smallarmssurvey.org/sites/default/files/SAS-BP-Civilian-held-firearms-annexe-REV1.pdf" target="_blank" rel="noopener">SAS-BP-Civilian-held-firearms-annexe-REV1.pdf</a>.
+      Field used: <em>Estimate of firearms in civilian possession</em> (2017). Parsed locally with <code>pdfplumber</code>.</li>
+    <li><strong>Intentional homicide</strong> — UNODC dataUNODC, report page
+      <a href="https://data.unodc.org/datareport/hom-victim" target="_blank" rel="noopener">data.unodc.org/datareport/hom-victim</a>.
+      The xlsx that page currently links to (<code>2026-04/data_cts_intentional_homicide.xlsx</code>) is <strong>corrupted on UNODC's server</strong> (entropy ~8.0, no spreadsheet header; openpyxl and LibreOffice both refuse it).
+      We therefore used the <strong>previous release on the same UNODC server</strong>:
+      <a href="https://data.unodc.org/sites/dataportal.unodc.org/files/2025-11/data_cts_intentional_homicide.xlsx" target="_blank" rel="noopener">2025-11/data_cts_intentional_homicide.xlsx</a>.
+      Filter: indicator <em>Victims of intentional homicide</em>; dimension/sex/age = Total; unit = Counts; latest reported year per country (year shown in tooltip). Parsed locally with <code>openpyxl</code>.</li>
+  </ul>
+</aside>
+
+<div class="controls">
+  <label>Show top
+    <select id="top-n">
+      <option value="20">20</option>
+      <option value="40" selected>40</option>
+      <option value="80">80</option>
+      <option value="0">all</option>
+    </select>
+  </label>
+  <label>Min population (2017)
+    <select id="min-pop">
+      <option value="0" selected>no minimum</option>
+      <option value="100000">100,000</option>
+      <option value="500000">500,000</option>
+      <option value="1000000">1 million</option>
+      <option value="5000000">5 million</option>
+      <option value="10000000">10 million</option>
+      <option value="50000000">50 million</option>
+    </select>
+  </label>
+  <label>
+    <input type="checkbox" id="group-small">
+    Group below-threshold countries by sub-region
+  </label>
+  <div class="hint">Sorted by each chart's own metric, descending.
+    <strong style="color:#e25c5c">Canada</strong> and <strong style="color:#ff9800">United States</strong> are always pinned in regardless of the filters.
+    Raising the minimum population suppresses small jurisdictions whose per-capita rates swing wildly on a handful of cases.
+    With grouping on, those countries are aggregated into <strong style="color:#888">grey sub-region buckets</strong> (e.g. "Caribbean (small, n=12)") with summed numerator and denominator, so they still contribute to the picture without each tiny island having its own bar.
+  </div>
+</div>
+
+<section class="chart-card" hidden>
+  <h2>Civilian firearms in possession, 2017 (count)</h2>
+  <div class="meta">Source:
+    <a id="src-firearms" href="#" target="_blank" rel="noopener">Small Arms Survey, Annexe REV1</a>.
+    Field: <em>Estimate of firearms in civilian possession</em>.
+  </div>
+  <div class="chart-wrap"><canvas id="chart-firearms"></canvas></div>
+</section>
+
+<section class="chart-card">
+  <h2>Civilian firearms per 100 persons, 2017</h2>
+  <div class="meta">Source:
+    <a href="https://www.smallarmssurvey.org/sites/default/files/SAS-BP-Civilian-held-firearms-annexe-REV1.pdf" target="_blank" rel="noopener">Small Arms Survey, Annexe REV1</a>.
+    Field: <em>Estimate of civilian firearms per 100 persons</em>.
+  </div>
+  <div class="chart-wrap"><canvas id="chart-firearms-per100"></canvas></div>
+</section>
+
+<section class="chart-card" hidden>
+  <h2>Intentional homicide victims (count, latest reported year per country)</h2>
+  <div class="meta">Source:
+    <a id="src-homicides" href="#" target="_blank" rel="noopener">UNODC — Intentional Homicide</a>
+    (release: <span id="src-homicides-release"></span>).
+    Filter: indicator <em>Victims of intentional homicide</em>; dimension/sex/age = Total; unit = Counts.
+    Year per country shown in tooltip.
+  </div>
+  <div class="chart-wrap"><canvas id="chart-homicides"></canvas></div>
+</section>
+
+<section class="chart-card">
+  <h2>Intentional homicide victims per 100,000 persons</h2>
+  <div class="meta">
+    Numerator: UNODC homicide count (latest year per country).
+    Denominator: 2017 population from the Small Arms Survey annexe.
+    The two years can differ by a few years, so the rate is approximate; tooltip shows the homicide year used.
+  </div>
+  <div class="chart-wrap"><canvas id="chart-homicides-per100k"></canvas></div>
+</section>
+
+<footer>
+  <strong>Sources</strong>
+  <ul>
+    <li>Civilian firearms: <a href="https://www.smallarmssurvey.org/sites/default/files/SAS-BP-Civilian-held-firearms-annexe-REV1.pdf" target="_blank" rel="noopener">Small Arms Survey — Estimating Global Civilian-Held Firearms Numbers, Annexe (REV1)</a> (June 2018; 2017 data).</li>
+    <li>Homicide victims: <a href="https://data.unodc.org/datareport/hom-victim" target="_blank" rel="noopener">UNODC dataUNODC — Intentional Homicide</a>. The current page (2026-04 release) links to a corrupted xlsx; this page uses the byte-clean previous release: <a href="https://data.unodc.org/sites/dataportal.unodc.org/files/2025-11/data_cts_intentional_homicide.xlsx" target="_blank" rel="noopener">data_cts_intentional_homicide.xlsx (2025-11)</a>.</li>
+  </ul>
+</footer>
+
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
+<script id="payload" type="application/json">{
+  "sources": {
+    "firearms": {
+      "publisher": "Small Arms Survey",
+      "title": "Estimating Global Civilian-Held Firearms Numbers — Annexe (REV1)",
+      "year": 2018,
+      "data_year": 2017,
+      "url": "https://www.smallarmssurvey.org/sites/default/files/SAS-BP-Civilian-held-firearms-annexe-REV1.pdf",
+      "field": "Estimate of firearms in civilian possession"
+    },
+    "homicides": {
+      "publisher": "UNODC dataUNODC",
+      "title": "Intentional Homicide — Victims",
+      "release": "2025-11",
+      "url_report_page": "https://data.unodc.org/datareport/hom-victim",
+      "url_file": "https://data.unodc.org/sites/dataportal.unodc.org/files/2025-11/data_cts_intentional_homicide.xlsx",
+      "filter": "indicator='Victims of intentional homicide', dimension/sex/age='Total', unit='Counts', latest year per country",
+      "note": "The 2026-04 release linked from the report page is currently corrupted on UNODC's server (entropy ~8.0, no spreadsheet header); the prior 2025-11 release on the same server is byte-clean and used here."
+    },
+    "per_capita_basis": "Per-capita rates use 2017 population from the Small Arms Survey annexe. Homicide year varies by country (latest reported), so the rate denominator and numerator may be from different years; this is an approximation."
+  },
+  "countries": [
+    {
+      "iso3": "ABW",
+      "country": "Aruba",
+      "region": "Americas",
+      "subregion": "Caribbean",
+      "population_2017": 105000,
+      "firearms_civilian_2017": 3000,
+      "firearms_per_100": 2.6,
+      "homicides": 2,
+      "homicides_year": 2014,
+      "homicides_per_100k": 1.9
+    },
+    {
+      "iso3": "AFG",
+      "country": "Afghanistan",
+      "region": "Asia",
+      "subregion": "Southern Asia",
+      "population_2017": 34169000,
+      "firearms_civilian_2017": 4270000,
+      "firearms_per_100": 12.5,
+      "homicides": 1613,
+      "homicides_year": 2021,
+      "homicides_per_100k": 4.72
+    },
+    {
+      "iso3": "AGO",
+      "country": "Angola",
+      "region": "Africa",
+      "subregion": "Middle Africa",
+      "population_2017": 26656000,
+      "firearms_civilian_2017": 2982000,
+      "firearms_per_100": 11.2,
+      "homicides": 1196,
+      "homicides_year": 2016,
+      "homicides_per_100k": 4.49
+    },
+    {
+      "iso3": "AIA",
+      "country": "Anguilla",
+      "region": "Americas",
+      "subregion": "Latin America and the Caribbean",
+      "population_2017": null,
+      "firearms_civilian_2017": null,
+      "firearms_per_100": null,
+      "homicides": 4,
+      "homicides_year": 2014,
+      "homicides_per_100k": null
+    },
+    {
+      "iso3": "ALB",
+      "country": "Albania",
+      "region": "Europe",
+      "subregion": "Southern Europe",
+      "population_2017": 2911000,
+      "firearms_civilian_2017": 350000,
+      "firearms_per_100": 12.0,
+      "homicides": 49,
+      "homicides_year": 2024,
+      "homicides_per_100k": 1.68
+    },
+    {
+      "iso3": "AND",
+      "country": "Andorra",
+      "region": "Europe",
+      "subregion": "Southern Europe",
+      "population_2017": 69000,
+      "firearms_civilian_2017": 10000,
+      "firearms_per_100": 14.1,
+      "homicides": 2,
+      "homicides_year": 2020,
+      "homicides_per_100k": 2.9
+    },
+    {
+      "iso3": "ARE",
+      "country": "United Arab Emirates",
+      "region": "Asia",
+      "subregion": "Western Asia",
+      "population_2017": 9398000,
+      "firearms_civilian_2017": 1569000,
+      "firearms_per_100": 16.7,
+      "homicides": 71,
+      "homicides_year": 2022,
+      "homicides_per_100k": 0.76
+    },
+    {
+      "iso3": "ARG",
+      "country": "Argentina",
+      "region": "Americas",
+      "subregion": "South America",
+      "population_2017": 44272000,
+      "firearms_civilian_2017": 3256000,
+      "firearms_per_100": 7.4,
+      "homicides": 2046,
+      "homicides_year": 2023,
+      "homicides_per_100k": 4.62
+    },
+    {
+      "iso3": "ARM",
+      "country": "Armenia",
+      "region": "Asia",
+      "subregion": "Western Asia",
+      "population_2017": 3032000,
+      "firearms_civilian_2017": 186000,
+      "firearms_per_100": 6.1,
+      "homicides": 65,
+      "homicides_year": 2023,
+      "homicides_per_100k": 2.14
+    },
+    {
+      "iso3": "ASM",
+      "country": "American Samoa",
+      "region": "Oceania",
+      "subregion": "Polynesia",
+      "population_2017": 56000,
+      "firearms_civilian_2017": 400,
+      "firearms_per_100": 0.7,
+      "homicides": 0,
+      "homicides_year": 2019,
+      "homicides_per_100k": 0.0
+    },
+    {
+      "iso3": "ATG",
+      "country": "Antigua and Barbuda",
+      "region": "Americas",
+      "subregion": "Caribbean",
+      "population_2017": 94000,
+      "firearms_civilian_2017": 5000,
+      "firearms_per_100": 5.4,
+      "homicides": 10,
+      "homicides_year": 2023,
+      "homicides_per_100k": 10.64
+    },
+    {
+      "iso3": "AUS",
+      "country": "Australia",
+      "region": "Oceania",
+      "subregion": "Australia/New Zealand",
+      "population_2017": 24642000,
+      "firearms_civilian_2017": 3573000,
+      "firearms_per_100": 14.5,
+      "homicides": 226,
+      "homicides_year": 2023,
+      "homicides_per_100k": 0.92
+    },
+    {
+      "iso3": "AUT",
+      "country": "Austria",
+      "region": "Europe",
+      "subregion": "Western Europe",
+      "population_2017": 8592000,
+      "firearms_civilian_2017": 2577000,
+      "firearms_per_100": 30.0,
+      "homicides": 80,
+      "homicides_year": 2023,
+      "homicides_per_100k": 0.93
+    },
+    {
+      "iso3": "AZE",
+      "country": "Azerbaijan",
+      "region": "Asia",
+      "subregion": "Western Asia",
+      "population_2017": 9974000,
+      "firearms_civilian_2017": 362000,
+      "firearms_per_100": 3.6,
+      "homicides": 206,
+      "homicides_year": 2024,
+      "homicides_per_100k": 2.07
+    },
+    {
+      "iso3": "BDI",
+      "country": "Burundi",
+      "region": "Africa",
+      "subregion": "Eastern Africa",
+      "population_2017": 11936000,
+      "firearms_civilian_2017": 238000,
+      "firearms_per_100": 2.0,
+      "homicides": 635,
+      "homicides_year": 2016,
+      "homicides_per_100k": 5.32
+    },
+    {
+      "iso3": "BEL",
+      "country": "Belgium",
+      "region": "Europe",
+      "subregion": "Western Europe",
+      "population_2017": 11444000,
+      "firearms_civilian_2017": 1451000,
+      "firearms_per_100": 12.7,
+      "homicides": 125,
+      "homicides_year": 2021,
+      "homicides_per_100k": 1.09
+    },
+    {
+      "iso3": "BEN",
+      "country": "Benin",
+      "region": "Africa",
+      "subregion": "Western Africa",
+      "population_2017": 11459000,
+      "firearms_civilian_2017": 33000,
+      "firearms_per_100": 0.3,
+      "homicides": null,
+      "homicides_year": null,
+      "homicides_per_100k": null
+    },
+    {
+      "iso3": "BFA",
+      "country": "Burkina Faso",
+      "region": "Africa",
+      "subregion": "Western Africa",
+      "population_2017": 19173000,
+      "firearms_civilian_2017": 175000,
+      "firearms_per_100": 0.9,
+      "homicides": null,
+      "homicides_year": null,
+      "homicides_per_100k": null
+    },
+    {
+      "iso3": "BGD",
+      "country": "Bangladesh",
+      "region": "Asia",
+      "subregion": "Southern Asia",
+      "population_2017": 164828000,
+      "firearms_civilian_2017": 659000,
+      "firearms_per_100": 0.4,
+      "homicides": 3830,
+      "homicides_year": 2018,
+      "homicides_per_100k": 2.32
+    },
+    {
+      "iso3": "BGR",
+      "country": "Bulgaria",
+      "region": "Europe",
+      "subregion": "Eastern Europe",
+      "population_2017": 7045000,
+      "firearms_civilian_2017": 590000,
+      "firearms_per_100": 8.4,
+      "homicides": 74,
+      "homicides_year": 2023,
+      "homicides_per_100k": 1.05
+    },
+    {
+      "iso3": "BHR",
+      "country": "Bahrain",
+      "region": "Asia",
+      "subregion": "Western Asia",
+      "population_2017": 1419000,
+      "firearms_civilian_2017": 181000,
+      "firearms_per_100": 12.8,
+      "homicides": 3,
+      "homicides_year": 2022,
+      "homicides_per_100k": 0.21
+    },
+    {
+      "iso3": "BHS",
+      "country": "Bahamas, The",
+      "region": "Americas",
+      "subregion": "Caribbean",
+      "population_2017": 397000,
+      "firearms_civilian_2017": 74000,
+      "firearms_per_100": 18.8,
+      "homicides": 128,
+      "homicides_year": 2022,
+      "homicides_per_100k": 32.24
+    },
+    {
+      "iso3": "BIH",
+      "country": "Bosnia and Herzegovina",
+      "region": "Europe",
+      "subregion": "Southern Europe",
+      "population_2017": 3793000,
+      "firearms_civilian_2017": 1185000,
+      "firearms_per_100": 31.2,
+      "homicides": 39,
+      "homicides_year": 2023,
+      "homicides_per_100k": 1.03
+    },
+    {
+      "iso3": "BLR",
+      "country": "Belarus",
+      "region": "Europe",
+      "subregion": "Eastern Europe",
+      "population_2017": 9459000,
+      "firearms_civilian_2017": 581000,
+      "firearms_per_100": 6.1,
+      "homicides": 225,
+      "homicides_year": 2019,
+      "homicides_per_100k": 2.38
+    },
+    {
+      "iso3": "BLZ",
+      "country": "Belize",
+      "region": "Americas",
+      "subregion": "Central America",
+      "population_2017": 375000,
+      "firearms_civilian_2017": 37000,
+      "firearms_per_100": 10.0,
+      "homicides": 113,
+      "homicides_year": 2022,
+      "homicides_per_100k": 30.13
+    },
+    {
+      "iso3": "BMU",
+      "country": "Bermuda",
+      "region": "Americas",
+      "subregion": "Northern America",
+      "population_2017": 61000,
+      "firearms_civilian_2017": 3000,
+      "firearms_per_100": 4.6,
+      "homicides": 4,
+      "homicides_year": 2023,
+      "homicides_per_100k": 6.56
+    },
+    {
+      "iso3": "BOL",
+      "country": "Bolivia, Plurinational State of",
+      "region": "Americas",
+      "subregion": "South America",
+      "population_2017": 11053000,
+      "firearms_civilian_2017": 218000,
+      "firearms_per_100": 2.0,
+      "homicides": 541,
+      "homicides_year": 2023,
+      "homicides_per_100k": 4.89
+    },
+    {
+      "iso3": "BRA",
+      "country": "Brazil",
+      "region": "Americas",
+      "subregion": "South America",
+      "population_2017": 211243000,
+      "firearms_civilian_2017": 17510000,
+      "firearms_per_100": 8.3,
+      "homicides": 40698,
+      "homicides_year": 2023,
+      "homicides_per_100k": 19.27
+    },
+    {
+      "iso3": "BRB",
+      "country": "Barbados",
+      "region": "Americas",
+      "subregion": "Caribbean",
+      "population_2017": 286000,
+      "firearms_civilian_2017": 10000,
+      "firearms_per_100": 3.5,
+      "homicides": 21,
+      "homicides_year": 2023,
+      "homicides_per_100k": 7.34
+    },
+    {
+      "iso3": "BRN",
+      "country": "Brunei Darussalam",
+      "region": "Asia",
+      "subregion": "South-eastern Asia",
+      "population_2017": 434000,
+      "firearms_civilian_2017": 6000,
+      "firearms_per_100": 1.4,
+      "homicides": 2,
+      "homicides_year": 2013,
+      "homicides_per_100k": 0.46
+    },
+    {
+      "iso3": "BTN",
+      "country": "Bhutan",
+      "region": "Asia",
+      "subregion": "Southern Asia",
+      "population_2017": 793000,
+      "firearms_civilian_2017": 6000,
+      "firearms_per_100": 0.8,
+      "homicides": 19,
+      "homicides_year": 2020,
+      "homicides_per_100k": 2.4
+    },
+    {
+      "iso3": "BWA",
+      "country": "Botswana",
+      "region": "Africa",
+      "subregion": "Southern Africa",
+      "population_2017": 2344000,
+      "firearms_civilian_2017": 97000,
+      "firearms_per_100": 4.1,
+      "homicides": 273,
+      "homicides_year": 2021,
+      "homicides_per_100k": 11.65
+    },
+    {
+      "iso3": "CAF",
+      "country": "Central African Republic",
+      "region": "Africa",
+      "subregion": "Middle Africa",
+      "population_2017": 5099000,
+      "firearms_civilian_2017": 94000,
+      "firearms_per_100": 1.8,
+      "homicides": null,
+      "homicides_year": null,
+      "homicides_per_100k": null
+    },
+    {
+      "iso3": "CAN",
+      "country": "Canada",
+      "region": "Americas",
+      "subregion": "Northern America",
+      "population_2017": 36626000,
+      "firearms_civilian_2017": 12708000,
+      "firearms_per_100": 34.7,
+      "homicides": 778,
+      "homicides_year": 2023,
+      "homicides_per_100k": 2.12
+    },
+    {
+      "iso3": "CHA",
+      "country": "Channel Island",
+      "region": "Europe",
+      "subregion": "Northern Europe",
+      "population_2017": null,
+      "firearms_civilian_2017": null,
+      "firearms_per_100": null,
+      "homicides": 0,
+      "homicides_year": 2010,
+      "homicides_per_100k": null
+    },
+    {
+      "iso3": "CHE",
+      "country": "Switzerland",
+      "region": "Europe",
+      "subregion": "Western Europe",
+      "population_2017": 8454000,
+      "firearms_civilian_2017": 2332000,
+      "firearms_per_100": 27.6,
+      "homicides": 53,
+      "homicides_year": 2023,
+      "homicides_per_100k": 0.63
+    },
+    {
+      "iso3": "CHL",
+      "country": "Chile",
+      "region": "Americas",
+      "subregion": "South America",
+      "population_2017": 18313000,
+      "firearms_civilian_2017": 2220000,
+      "firearms_per_100": 12.1,
+      "homicides": 1248,
+      "homicides_year": 2023,
+      "homicides_per_100k": 6.81
+    },
+    {
+      "iso3": "CHN",
+      "country": "China",
+      "region": "Asia",
+      "subregion": "Eastern Asia",
+      "population_2017": 1388233000,
+      "firearms_civilian_2017": 49735000,
+      "firearms_per_100": 3.6,
+      "homicides": 7157,
+      "homicides_year": 2020,
+      "homicides_per_100k": 0.52
+    },
+    {
+      "iso3": "CIS",
+      "country": "Channel Islands",
+      "region": "Europe",
+      "subregion": "Northern Europe",
+      "population_2017": 165000,
+      "firearms_civilian_2017": 23000,
+      "firearms_per_100": 14.0,
+      "homicides": null,
+      "homicides_year": null,
+      "homicides_per_100k": null
+    },
+    {
+      "iso3": "CIV",
+      "country": "Côte d'Ivoire (Ivory Coast)",
+      "region": "Africa",
+      "subregion": "Western Africa",
+      "population_2017": 23816000,
+      "firearms_civilian_2017": 1049000,
+      "firearms_per_100": 4.4,
+      "homicides": null,
+      "homicides_year": null,
+      "homicides_per_100k": null
+    },
+    {
+      "iso3": "CMR",
+      "country": "Cameroon",
+      "region": "Africa",
+      "subregion": "Middle Africa",
+      "population_2017": 24514000,
+      "firearms_civilian_2017": 510000,
+      "firearms_per_100": 2.1,
+      "homicides": 1868,
+      "homicides_year": 2022,
+      "homicides_per_100k": 7.62
+    },
+    {
+      "iso3": "COD",
+      "country": "Democratic Republic of Congo",
+      "region": "Africa",
+      "subregion": "Middle Africa",
+      "population_2017": 82243000,
+      "firearms_civilian_2017": 946000,
+      "firearms_per_100": 1.2,
+      "homicides": null,
+      "homicides_year": null,
+      "homicides_per_100k": null
+    },
+    {
+      "iso3": "COG",
+      "country": "Congo, Republic of",
+      "region": "Africa",
+      "subregion": "Middle Africa",
+      "population_2017": 4866000,
+      "firearms_civilian_2017": 119000,
+      "firearms_per_100": 2.4,
+      "homicides": null,
+      "homicides_year": null,
+      "homicides_per_100k": null
+    },
+    {
+      "iso3": "COK",
+      "country": "Cook Islands",
+      "region": "Oceania",
+      "subregion": "Polynesia",
+      "population_2017": null,
+      "firearms_civilian_2017": null,
+      "firearms_per_100": null,
+      "homicides": 0,
+      "homicides_year": 2012,
+      "homicides_per_100k": null
+    },
+    {
+      "iso3": "COL",
+      "country": "Colombia",
+      "region": "Americas",
+      "subregion": "South America",
+      "population_2017": 49068000,
+      "firearms_civilian_2017": 4971000,
+      "firearms_per_100": 10.1,
+      "homicides": 13035,
+      "homicides_year": 2023,
+      "homicides_per_100k": 26.57
+    },
+    {
+      "iso3": "COM",
+      "country": "Comoros",
+      "region": "Africa",
+      "subregion": "Eastern Africa",
+      "population_2017": 826000,
+      "firearms_civilian_2017": 12000,
+      "firearms_per_100": 1.5,
+      "homicides": null,
+      "homicides_year": null,
+      "homicides_per_100k": null
+    },
+    {
+      "iso3": "CPV",
+      "country": "Cabo Verde (Cape Verde)",
+      "region": "Africa",
+      "subregion": "Western Africa",
+      "population_2017": 533000,
+      "firearms_civilian_2017": 31000,
+      "firearms_per_100": 5.7,
+      "homicides": 36,
+      "homicides_year": 2020,
+      "homicides_per_100k": 6.75
+    },
+    {
+      "iso3": "CRI",
+      "country": "Costa Rica",
+      "region": "Americas",
+      "subregion": "Central America",
+      "population_2017": 4906000,
+      "firearms_civilian_2017": 493000,
+      "firearms_per_100": 10.0,
+      "homicides": 906,
+      "homicides_year": 2023,
+      "homicides_per_100k": 18.47
+    },
+    {
+      "iso3": "CUB",
+      "country": "Cuba",
+      "region": "Americas",
+      "subregion": "Caribbean",
+      "population_2017": 11390000,
+      "firearms_civilian_2017": 234000,
+      "firearms_per_100": 2.1,
+      "homicides": 500,
+      "homicides_year": 2019,
+      "homicides_per_100k": 4.39
+    },
+    {
+      "iso3": "CUW",
+      "country": "Curaçao",
+      "region": "Americas",
+      "subregion": "Caribbean",
+      "population_2017": 160000,
+      "firearms_civilian_2017": 4000,
+      "firearms_per_100": 2.6,
+      "homicides": 26,
+      "homicides_year": 2007,
+      "homicides_per_100k": 16.25
+    },
+    {
+      "iso3": "CYM",
+      "country": "Cayman Islands",
+      "region": "Americas",
+      "subregion": "Caribbean",
+      "population_2017": 62000,
+      "firearms_civilian_2017": 6000,
+      "firearms_per_100": 9.2,
+      "homicides": 3,
+      "homicides_year": 2020,
+      "homicides_per_100k": 4.84
+    },
+    {
+      "iso3": "CYP",
+      "country": "Cyprus, Rep. of",
+      "region": "Asia",
+      "subregion": "Western Asia",
+      "population_2017": 839000,
+      "firearms_civilian_2017": 285000,
+      "firearms_per_100": 34.0,
+      "homicides": 13,
+      "homicides_year": 2024,
+      "homicides_per_100k": 1.55
+    },
+    {
+      "iso3": "CZE",
+      "country": "Czech Republic",
+      "region": "Europe",
+      "subregion": "Eastern Europe",
+      "population_2017": 10555000,
+      "firearms_civilian_2017": 1323000,
+      "firearms_per_100": 12.5,
+      "homicides": 83,
+      "homicides_year": 2023,
+      "homicides_per_100k": 0.79
+    },
+    {
+      "iso3": "DEU",
+      "country": "Germany",
+      "region": "Europe",
+      "subregion": "Western Europe",
+      "population_2017": 80636000,
+      "firearms_civilian_2017": 15822000,
+      "firearms_per_100": 19.6,
+      "homicides": 770,
+      "homicides_year": 2023,
+      "homicides_per_100k": 0.95
+    },
+    {
+      "iso3": "DJI",
+      "country": "Djibouti",
+      "region": "Africa",
+      "subregion": "Eastern Africa",
+      "population_2017": 911000,
+      "firearms_civilian_2017": 28000,
+      "firearms_per_100": 3.1,
+      "homicides": null,
+      "homicides_year": null,
+      "homicides_per_100k": null
+    },
+    {
+      "iso3": "DMA",
+      "country": "Dominica",
+      "region": "Americas",
+      "subregion": "Caribbean",
+      "population_2017": 73000,
+      "firearms_civilian_2017": 5000,
+      "firearms_per_100": 6.2,
+      "homicides": 18,
+      "homicides_year": 2023,
+      "homicides_per_100k": 24.66
+    },
+    {
+      "iso3": "DNK",
+      "country": "Denmark",
+      "region": "Europe",
+      "subregion": "Northern Europe",
+      "population_2017": 5712000,
+      "firearms_civilian_2017": 567000,
+      "firearms_per_100": 9.9,
+      "homicides": 50,
+      "homicides_year": 2023,
+      "homicides_per_100k": 0.88
+    },
+    {
+      "iso3": "DOM",
+      "country": "Dominican Republic",
+      "region": "Americas",
+      "subregion": "Caribbean",
+      "population_2017": 10767000,
+      "firearms_civilian_2017": 795000,
+      "firearms_per_100": 7.4,
+      "homicides": 1237,
+      "homicides_year": 2023,
+      "homicides_per_100k": 11.49
+    },
+    {
+      "iso3": "DZA",
+      "country": "Algeria",
+      "region": "Africa",
+      "subregion": "Northern Africa",
+      "population_2017": 41064000,
+      "firearms_civilian_2017": 877000,
+      "firearms_per_100": 2.1,
+      "homicides": 536,
+      "homicides_year": 2023,
+      "homicides_per_100k": 1.31
+    },
+    {
+      "iso3": "ECU",
+      "country": "Ecuador",
+      "region": "Americas",
+      "subregion": "South America",
+      "population_2017": 16626000,
+      "firearms_civilian_2017": 402000,
+      "firearms_per_100": 2.4,
+      "homicides": 8221,
+      "homicides_year": 2023,
+      "homicides_per_100k": 49.45
+    },
+    {
+      "iso3": "EGY",
+      "country": "Egypt",
+      "region": "Africa",
+      "subregion": "Northern Africa",
+      "population_2017": 95215000,
+      "firearms_civilian_2017": 3931000,
+      "firearms_per_100": 4.1,
+      "homicides": 1360,
+      "homicides_year": 2017,
+      "homicides_per_100k": 1.43
+    },
+    {
+      "iso3": "ENG",
+      "country": "England and Wales",
+      "region": "Europe",
+      "subregion": "Northern Europe",
+      "population_2017": 58877000,
+      "firearms_civilian_2017": 2731000,
+      "firearms_per_100": 4.6,
+      "homicides": null,
+      "homicides_year": null,
+      "homicides_per_100k": null
+    },
+    {
+      "iso3": "ERI",
+      "country": "Eritrea",
+      "region": "Africa",
+      "subregion": "Eastern Africa",
+      "population_2017": 5482000,
+      "firearms_civilian_2017": 23000,
+      "firearms_per_100": 0.4,
+      "homicides": 474,
+      "homicides_year": 2012,
+      "homicides_per_100k": 8.65
+    },
+    {
+      "iso3": "ESP",
+      "country": "Spain",
+      "region": "Europe",
+      "subregion": "Southern Europe",
+      "population_2017": 46070000,
+      "firearms_civilian_2017": 3464000,
+      "firearms_per_100": 7.5,
+      "homicides": 331,
+      "homicides_year": 2023,
+      "homicides_per_100k": 0.72
+    },
+    {
+      "iso3": "EST",
+      "country": "Estonia",
+      "region": "Europe",
+      "subregion": "Northern Europe",
+      "population_2017": 1306000,
+      "firearms_civilian_2017": 65000,
+      "firearms_per_100": 5.0,
+      "homicides": 21,
+      "homicides_year": 2023,
+      "homicides_per_100k": 1.61
+    },
+    {
+      "iso3": "ETH",
+      "country": "Ethiopia",
+      "region": "Africa",
+      "subregion": "Eastern Africa",
+      "population_2017": 104345000,
+      "firearms_civilian_2017": 377000,
+      "firearms_per_100": 0.4,
+      "homicides": 8153,
+      "homicides_year": 2012,
+      "homicides_per_100k": 7.81
+    },
+    {
+      "iso3": "FIN",
+      "country": "Finland",
+      "region": "Europe",
+      "subregion": "Northern Europe",
+      "population_2017": 5541000,
+      "firearms_civilian_2017": 1793000,
+      "firearms_per_100": 32.4,
+      "homicides": 55,
+      "homicides_year": 2023,
+      "homicides_per_100k": 0.99
+    },
+    {
+      "iso3": "FJI",
+      "country": "Fiji",
+      "region": "Oceania",
+      "subregion": "Melanesia",
+      "population_2017": 903000,
+      "firearms_civilian_2017": 5000,
+      "firearms_per_100": 0.5,
+      "homicides": 19,
+      "homicides_year": 2023,
+      "homicides_per_100k": 2.1
+    },
+    {
+      "iso3": "FLK",
+      "country": "Falkland Islands (Malvinas)",
+      "region": "Americas",
+      "subregion": "South America",
+      "population_2017": 3000,
+      "firearms_civilian_2017": 2000,
+      "firearms_per_100": 62.1,
+      "homicides": null,
+      "homicides_year": null,
+      "homicides_per_100k": null
+    },
+    {
+      "iso3": "FRA",
+      "country": "France",
+      "region": "Europe",
+      "subregion": "Western Europe",
+      "population_2017": 64939000,
+      "firearms_civilian_2017": 12732000,
+      "firearms_per_100": 19.6,
+      "homicides": 897,
+      "homicides_year": 2024,
+      "homicides_per_100k": 1.38
+    },
+    {
+      "iso3": "FRO",
+      "country": "Faroe Islands",
+      "region": "Europe",
+      "subregion": "Northern Europe",
+      "population_2017": 49000,
+      "firearms_civilian_2017": 5000,
+      "firearms_per_100": 9.9,
+      "homicides": null,
+      "homicides_year": null,
+      "homicides_per_100k": null
+    },
+    {
+      "iso3": "FSM",
+      "country": "Micronesia, Fed. Sts.",
+      "region": "Oceania",
+      "subregion": "Micronesia",
+      "population_2017": 106000,
+      "firearms_civilian_2017": 700,
+      "firearms_per_100": 0.7,
+      "homicides": 1,
+      "homicides_year": 2019,
+      "homicides_per_100k": 0.94
+    },
+    {
+      "iso3": "GAB",
+      "country": "Gabon",
+      "region": "Africa",
+      "subregion": "Middle Africa",
+      "population_2017": 1801000,
+      "firearms_civilian_2017": 61000,
+      "firearms_per_100": 3.4,
+      "homicides": null,
+      "homicides_year": null,
+      "homicides_per_100k": null
+    },
+    {
+      "iso3": "GBR_E_W",
+      "country": "United Kingdom (England and Wales)",
+      "region": "Europe",
+      "subregion": "Northern Europe",
+      "population_2017": null,
+      "firearms_civilian_2017": null,
+      "firearms_per_100": null,
+      "homicides": 684,
+      "homicides_year": 2021,
+      "homicides_per_100k": null
+    },
+    {
+      "iso3": "GBR_NI",
+      "country": "United Kingdom (Northern Ireland)",
+      "region": "Europe",
+      "subregion": "Northern Europe",
+      "population_2017": null,
+      "firearms_civilian_2017": null,
+      "firearms_per_100": null,
+      "homicides": 10,
+      "homicides_year": 2023,
+      "homicides_per_100k": null
+    },
+    {
+      "iso3": "GBR_S",
+      "country": "United Kingdom (Scotland)",
+      "region": "Europe",
+      "subregion": "Northern Europe",
+      "population_2017": null,
+      "firearms_civilian_2017": null,
+      "firearms_per_100": null,
+      "homicides": 57,
+      "homicides_year": 2023,
+      "homicides_per_100k": null
+    },
+    {
+      "iso3": "GEO",
+      "country": "Georgia",
+      "region": "Asia",
+      "subregion": "Western Asia",
+      "population_2017": 3973000,
+      "firearms_civilian_2017": 402000,
+      "firearms_per_100": 10.1,
+      "homicides": 77,
+      "homicides_year": 2019,
+      "homicides_per_100k": 1.94
+    },
+    {
+      "iso3": "GHA",
+      "country": "Ghana",
+      "region": "Africa",
+      "subregion": "Western Africa",
+      "population_2017": 28657000,
+      "firearms_civilian_2017": 2280000,
+      "firearms_per_100": 8.0,
+      "homicides": 607,
+      "homicides_year": 2022,
+      "homicides_per_100k": 2.12
+    },
+    {
+      "iso3": "GIB",
+      "country": "Gibraltar",
+      "region": "Europe",
+      "subregion": "Southern Europe",
+      "population_2017": 32000,
+      "firearms_civilian_2017": 1000,
+      "firearms_per_100": 4.1,
+      "homicides": 0,
+      "homicides_year": 2024,
+      "homicides_per_100k": 0.0
+    },
+    {
+      "iso3": "GIN",
+      "country": "Guinea",
+      "region": "Africa",
+      "subregion": "Western Africa",
+      "population_2017": 13291000,
+      "firearms_civilian_2017": 130000,
+      "firearms_per_100": 1.0,
+      "homicides": null,
+      "homicides_year": null,
+      "homicides_per_100k": null
+    },
+    {
+      "iso3": "GLP",
+      "country": "Guadeloupe",
+      "region": "Americas",
+      "subregion": "Caribbean",
+      "population_2017": 472000,
+      "firearms_civilian_2017": 40000,
+      "firearms_per_100": 8.5,
+      "homicides": 23,
+      "homicides_year": 2016,
+      "homicides_per_100k": 4.87
+    },
+    {
+      "iso3": "GMB",
+      "country": "Gambia",
+      "region": "Africa",
+      "subregion": "Western Africa",
+      "population_2017": 2120000,
+      "firearms_civilian_2017": 137000,
+      "firearms_per_100": 6.5,
+      "homicides": null,
+      "homicides_year": null,
+      "homicides_per_100k": null
+    },
+    {
+      "iso3": "GNB",
+      "country": "Guinea-Bissau",
+      "region": "Africa",
+      "subregion": "Western Africa",
+      "population_2017": 1933000,
+      "firearms_civilian_2017": 29000,
+      "firearms_per_100": 1.5,
+      "homicides": 21,
+      "homicides_year": 2017,
+      "homicides_per_100k": 1.09
+    },
+    {
+      "iso3": "GNQ",
+      "country": "Equatorial Guinea",
+      "region": "Africa",
+      "subregion": "Middle Africa",
+      "population_2017": 894000,
+      "firearms_civilian_2017": 112000,
+      "firearms_per_100": 12.5,
+      "homicides": null,
+      "homicides_year": null,
+      "homicides_per_100k": null
+    },
+    {
+      "iso3": "GRC",
+      "country": "Greece",
+      "region": "Europe",
+      "subregion": "Southern Europe",
+      "population_2017": 10893000,
+      "firearms_civilian_2017": 1920000,
+      "firearms_per_100": 17.6,
+      "homicides": 86,
+      "homicides_year": 2023,
+      "homicides_per_100k": 0.79
+    },
+    {
+      "iso3": "GRD",
+      "country": "Grenada",
+      "region": "Americas",
+      "subregion": "Caribbean",
+      "population_2017": 108000,
+      "firearms_civilian_2017": 5000,
+      "firearms_per_100": 4.6,
+      "homicides": 16,
+      "homicides_year": 2023,
+      "homicides_per_100k": 14.81
+    },
+    {
+      "iso3": "GRL",
+      "country": "Greenland",
+      "region": "Americas",
+      "subregion": "Northern America",
+      "population_2017": 56000,
+      "firearms_civilian_2017": 13000,
+      "firearms_per_100": 22.3,
+      "homicides": 3,
+      "homicides_year": 2016,
+      "homicides_per_100k": 5.36
+    },
+    {
+      "iso3": "GTM",
+      "country": "Guatemala",
+      "region": "Americas",
+      "subregion": "Central America",
+      "population_2017": 17005000,
+      "firearms_civilian_2017": 2062000,
+      "firearms_per_100": 12.1,
+      "homicides": 4235,
+      "homicides_year": 2023,
+      "homicides_per_100k": 24.9
+    },
+    {
+      "iso3": "GUF",
+      "country": "French Guiana",
+      "region": "Americas",
+      "subregion": "South America",
+      "population_2017": 283000,
+      "firearms_civilian_2017": 55000,
+      "firearms_per_100": 19.6,
+      "homicides": 38,
+      "homicides_year": 2020,
+      "homicides_per_100k": 13.43
+    },
+    {
+      "iso3": "GUM",
+      "country": "Guam",
+      "region": "Oceania",
+      "subregion": "Melanesia",
+      "population_2017": 174000,
+      "firearms_civilian_2017": 20000,
+      "firearms_per_100": 11.5,
+      "homicides": 7,
+      "homicides_year": 2019,
+      "homicides_per_100k": 4.02
+    },
+    {
+      "iso3": "GUY",
+      "country": "Guyana",
+      "region": "Americas",
+      "subregion": "South America",
+      "population_2017": 774000,
+      "firearms_civilian_2017": 122000,
+      "firearms_per_100": 15.8,
+      "homicides": 158,
+      "homicides_year": 2023,
+      "homicides_per_100k": 20.41
+    },
+    {
+      "iso3": "HKG",
+      "country": "Hong Kong SAR, China",
+      "region": "Asia",
+      "subregion": "Eastern Asia",
+      "population_2017": 7402000,
+      "firearms_civilian_2017": 265000,
+      "firearms_per_100": 3.6,
+      "homicides": 28,
+      "homicides_year": 2023,
+      "homicides_per_100k": 0.38
+    },
+    {
+      "iso3": "HND",
+      "country": "Honduras",
+      "region": "Americas",
+      "subregion": "Central America",
+      "population_2017": 8305000,
+      "firearms_civilian_2017": 1171000,
+      "firearms_per_100": 14.1,
+      "homicides": 3347,
+      "homicides_year": 2023,
+      "homicides_per_100k": 40.3
+    },
+    {
+      "iso3": "HRV",
+      "country": "Croatia",
+      "region": "Europe",
+      "subregion": "Southern Europe",
+      "population_2017": 4210000,
+      "firearms_civilian_2017": 576000,
+      "firearms_per_100": 13.7,
+      "homicides": 26,
+      "homicides_year": 2023,
+      "homicides_per_100k": 0.62
+    },
+    {
+      "iso3": "HTI",
+      "country": "Haiti",
+      "region": "Americas",
+      "subregion": "Caribbean",
+      "population_2017": 10983000,
+      "firearms_civilian_2017": 291000,
+      "firearms_per_100": 2.6,
+      "homicides": 4789,
+      "homicides_year": 2023,
+      "homicides_per_100k": 43.6
+    },
+    {
+      "iso3": "HUN",
+      "country": "Hungary",
+      "region": "Europe",
+      "subregion": "Eastern Europe",
+      "population_2017": 9788000,
+      "firearms_civilian_2017": 1023000,
+      "firearms_per_100": 10.5,
+      "homicides": 70,
+      "homicides_year": 2023,
+      "homicides_per_100k": 0.72
+    },
+    {
+      "iso3": "IDN",
+      "country": "Indonesia",
+      "region": "Asia",
+      "subregion": "South-eastern Asia",
+      "population_2017": 263510000,
+      "firearms_civilian_2017": 82000,
+      "firearms_per_100": 0.0,
+      "homicides": 847,
+      "homicides_year": 2022,
+      "homicides_per_100k": 0.32
+    },
+    {
+      "iso3": "IMN",
+      "country": "Isle of Man",
+      "region": "Europe",
+      "subregion": "Northern Europe",
+      "population_2017": null,
+      "firearms_civilian_2017": null,
+      "firearms_per_100": null,
+      "homicides": 0,
+      "homicides_year": 2016,
+      "homicides_per_100k": null
+    },
+    {
+      "iso3": "IND",
+      "country": "India",
+      "region": "Asia",
+      "subregion": "Southern Asia",
+      "population_2017": 1342513000,
+      "firearms_civilian_2017": 71101000,
+      "firearms_per_100": 5.3,
+      "homicides": 40130,
+      "homicides_year": 2022,
+      "homicides_per_100k": 2.99
+    },
+    {
+      "iso3": "IRL",
+      "country": "Ireland",
+      "region": "Europe",
+      "subregion": "Northern Europe",
+      "population_2017": 4749000,
+      "firearms_civilian_2017": 342000,
+      "firearms_per_100": 7.2,
+      "homicides": 34,
+      "homicides_year": 2023,
+      "homicides_per_100k": 0.72
+    },
+    {
+      "iso3": "IRN",
+      "country": "Iran, Islamic Republic of",
+      "region": "Asia",
+      "subregion": "Southern Asia",
+      "population_2017": 80946000,
+      "firearms_civilian_2017": 5890000,
+      "firearms_per_100": 7.3,
+      "homicides": 1936,
+      "homicides_year": 2014,
+      "homicides_per_100k": 2.39
+    },
+    {
+      "iso3": "IRQ",
+      "country": "Iraq",
+      "region": "Asia",
+      "subregion": "Western Asia",
+      "population_2017": 38654000,
+      "firearms_civilian_2017": 7588000,
+      "firearms_per_100": 19.6,
+      "homicides": 3339,
+      "homicides_year": 2013,
+      "homicides_per_100k": 8.64
+    },
+    {
+      "iso3": "IRQ_C",
+      "country": "Iraq (Central Iraq)",
+      "region": "Asia",
+      "subregion": "Western Asia",
+      "population_2017": null,
+      "firearms_civilian_2017": null,
+      "firearms_per_100": null,
+      "homicides": 5459,
+      "homicides_year": 2021,
+      "homicides_per_100k": null
+    },
+    {
+      "iso3": "IRQ_KRI",
+      "country": "Iraq (Kurdistan Region)",
+      "region": "Asia",
+      "subregion": "Western Asia",
+      "population_2017": null,
+      "firearms_civilian_2017": null,
+      "firearms_per_100": null,
+      "homicides": 111,
+      "homicides_year": 2013,
+      "homicides_per_100k": null
+    },
+    {
+      "iso3": "ISL",
+      "country": "Iceland",
+      "region": "Europe",
+      "subregion": "Northern Europe",
+      "population_2017": 334000,
+      "firearms_civilian_2017": 106000,
+      "firearms_per_100": 31.7,
+      "homicides": 5,
+      "homicides_year": 2023,
+      "homicides_per_100k": 1.5
+    },
+    {
+      "iso3": "ISR",
+      "country": "Israel",
+      "region": "Asia",
+      "subregion": "Western Asia",
+      "population_2017": 8323000,
+      "firearms_civilian_2017": 557000,
+      "firearms_per_100": 6.7,
+      "homicides": 148,
+      "homicides_year": 2022,
+      "homicides_per_100k": 1.78
+    },
+    {
+      "iso3": "ITA",
+      "country": "Italy",
+      "region": "Europe",
+      "subregion": "Southern Europe",
+      "population_2017": 59798000,
+      "firearms_civilian_2017": 8609000,
+      "firearms_per_100": 14.4,
+      "homicides": 338,
+      "homicides_year": 2023,
+      "homicides_per_100k": 0.57
+    },
+    {
+      "iso3": "JAM",
+      "country": "Jamaica",
+      "region": "Americas",
+      "subregion": "Caribbean",
+      "population_2017": 2813000,
+      "firearms_civilian_2017": 246000,
+      "firearms_per_100": 8.8,
+      "homicides": 1404,
+      "homicides_year": 2023,
+      "homicides_per_100k": 49.91
+    },
+    {
+      "iso3": "JOR",
+      "country": "Jordan",
+      "region": "Asia",
+      "subregion": "Western Asia",
+      "population_2017": 7877000,
+      "firearms_civilian_2017": 1473000,
+      "firearms_per_100": 18.7,
+      "homicides": 113,
+      "homicides_year": 2023,
+      "homicides_per_100k": 1.43
+    },
+    {
+      "iso3": "JPN",
+      "country": "Japan",
+      "region": "Asia",
+      "subregion": "Eastern Asia",
+      "population_2017": 126045000,
+      "firearms_civilian_2017": 377000,
+      "firearms_per_100": 0.3,
+      "homicides": 285,
+      "homicides_year": 2023,
+      "homicides_per_100k": 0.23
+    },
+    {
+      "iso3": "KAZ",
+      "country": "Kazakhstan",
+      "region": "Asia",
+      "subregion": "Central Asia",
+      "population_2017": 18064000,
+      "firearms_civilian_2017": 504000,
+      "firearms_per_100": 2.8,
+      "homicides": 511,
+      "homicides_year": 2022,
+      "homicides_per_100k": 2.83
+    },
+    {
+      "iso3": "KEN",
+      "country": "Kenya",
+      "region": "Africa",
+      "subregion": "Eastern Africa",
+      "population_2017": 48467000,
+      "firearms_civilian_2017": 750000,
+      "firearms_per_100": 1.5,
+      "homicides": 2643,
+      "homicides_year": 2022,
+      "homicides_per_100k": 5.45
+    },
+    {
+      "iso3": "KGZ",
+      "country": "Kyrgyzstan",
+      "region": "Asia",
+      "subregion": "Central Asia",
+      "population_2017": 6125000,
+      "firearms_civilian_2017": 171000,
+      "firearms_per_100": 2.8,
+      "homicides": null,
+      "homicides_year": null,
+      "homicides_per_100k": null
+    },
+    {
+      "iso3": "KHM",
+      "country": "Cambodia",
+      "region": "Asia",
+      "subregion": "South-eastern Asia",
+      "population_2017": 16076000,
+      "firearms_civilian_2017": 717000,
+      "firearms_per_100": 4.5,
+      "homicides": 268,
+      "homicides_year": 2011,
+      "homicides_per_100k": 1.67
+    },
+    {
+      "iso3": "KIR",
+      "country": "Kiribati",
+      "region": "Oceania",
+      "subregion": "Melanesia",
+      "population_2017": 116000,
+      "firearms_civilian_2017": 900,
+      "firearms_per_100": 0.8,
+      "homicides": 8,
+      "homicides_year": 2012,
+      "homicides_per_100k": 6.9
+    },
+    {
+      "iso3": "KNA",
+      "country": "Saint Kitts and Nevis",
+      "region": "Americas",
+      "subregion": "Caribbean",
+      "population_2017": 57000,
+      "firearms_civilian_2017": 2000,
+      "firearms_per_100": 3.4,
+      "homicides": 30,
+      "homicides_year": 2023,
+      "homicides_per_100k": 52.63
+    },
+    {
+      "iso3": "KOR",
+      "country": "Korea, Republic of (South)",
+      "region": "Asia",
+      "subregion": "Eastern Asia",
+      "population_2017": 50705000,
+      "firearms_civilian_2017": 79000,
+      "firearms_per_100": 0.2,
+      "homicides": 247,
+      "homicides_year": 2023,
+      "homicides_per_100k": 0.49
+    },
+    {
+      "iso3": "KWT",
+      "country": "Kuwait",
+      "region": "Asia",
+      "subregion": "Western Asia",
+      "population_2017": 4100000,
+      "firearms_civilian_2017": 685000,
+      "firearms_per_100": 16.7,
+      "homicides": 11,
+      "homicides_year": 2020,
+      "homicides_per_100k": 0.27
+    },
+    {
+      "iso3": "LAO",
+      "country": "Lao People's Democratic Republic",
+      "region": "Asia",
+      "subregion": "South-eastern Asia",
+      "population_2017": 7038000,
+      "firearms_civilian_2017": 215000,
+      "firearms_per_100": 3.0,
+      "homicides": null,
+      "homicides_year": null,
+      "homicides_per_100k": null
+    },
+    {
+      "iso3": "LBN",
+      "country": "Lebanon",
+      "region": "Asia",
+      "subregion": "Western Asia",
+      "population_2017": 6039000,
+      "firearms_civilian_2017": 1927000,
+      "firearms_per_100": 31.9,
+      "homicides": 128,
+      "homicides_year": 2020,
+      "homicides_per_100k": 2.12
+    },
+    {
+      "iso3": "LBR",
+      "country": "Liberia",
+      "region": "Africa",
+      "subregion": "Western Africa",
+      "population_2017": 4730000,
+      "firearms_civilian_2017": 97000,
+      "firearms_per_100": 2.1,
+      "homicides": 135,
+      "homicides_year": 2012,
+      "homicides_per_100k": 2.85
+    },
+    {
+      "iso3": "LBY",
+      "country": "Libya",
+      "region": "Africa",
+      "subregion": "Northern Africa",
+      "population_2017": 6409000,
+      "firearms_civilian_2017": 851000,
+      "firearms_per_100": 13.3,
+      "homicides": null,
+      "homicides_year": null,
+      "homicides_per_100k": null
+    },
+    {
+      "iso3": "LCA",
+      "country": "Saint Lucia",
+      "region": "Americas",
+      "subregion": "Caribbean",
+      "population_2017": 188000,
+      "firearms_civilian_2017": 6000,
+      "firearms_per_100": 3.4,
+      "homicides": 70,
+      "homicides_year": 2023,
+      "homicides_per_100k": 37.23
+    },
+    {
+      "iso3": "LIE",
+      "country": "Liechtenstein",
+      "region": "Europe",
+      "subregion": "Western Europe",
+      "population_2017": 38000,
+      "firearms_civilian_2017": 11000,
+      "firearms_per_100": 28.8,
+      "homicides": 2,
+      "homicides_year": 2021,
+      "homicides_per_100k": 5.26
+    },
+    {
+      "iso3": "LKA",
+      "country": "Sri Lanka",
+      "region": "Asia",
+      "subregion": "Southern Asia",
+      "population_2017": 20905000,
+      "firearms_civilian_2017": 494000,
+      "firearms_per_100": 2.4,
+      "homicides": 742,
+      "homicides_year": 2019,
+      "homicides_per_100k": 3.55
+    },
+    {
+      "iso3": "LSO",
+      "country": "Lesotho",
+      "region": "Africa",
+      "subregion": "Southern Africa",
+      "population_2017": 2185000,
+      "firearms_civilian_2017": 105000,
+      "firearms_per_100": 4.8,
+      "homicides": 752,
+      "homicides_year": 2008,
+      "homicides_per_100k": 34.42
+    },
+    {
+      "iso3": "LTU",
+      "country": "Lithuania",
+      "region": "Europe",
+      "subregion": "Northern Europe",
+      "population_2017": 2831000,
+      "firearms_civilian_2017": 385000,
+      "firearms_per_100": 13.6,
+      "homicides": 75,
+      "homicides_year": 2023,
+      "homicides_per_100k": 2.65
+    },
+    {
+      "iso3": "LUX",
+      "country": "Luxembourg",
+      "region": "Europe",
+      "subregion": "Western Europe",
+      "population_2017": 584000,
+      "firearms_civilian_2017": 110000,
+      "firearms_per_100": 18.9,
+      "homicides": 10,
+      "homicides_year": 2022,
+      "homicides_per_100k": 1.71
+    },
+    {
+      "iso3": "LVA",
+      "country": "Latvia",
+      "region": "Europe",
+      "subregion": "Northern Europe",
+      "population_2017": 1945000,
+      "firearms_civilian_2017": 205000,
+      "firearms_per_100": 10.5,
+      "homicides": 47,
+      "homicides_year": 2023,
+      "homicides_per_100k": 2.42
+    },
+    {
+      "iso3": "MAC",
+      "country": "China, Macao SAR",
+      "region": "Asia",
+      "subregion": "Eastern Asia",
+      "population_2017": 606000,
+      "firearms_civilian_2017": 22000,
+      "firearms_per_100": 3.6,
+      "homicides": 4,
+      "homicides_year": 2023,
+      "homicides_per_100k": 0.66
+    },
+    {
+      "iso3": "MAF",
+      "country": "Saint Martin (France)",
+      "region": "Americas",
+      "subregion": "Caribbean",
+      "population_2017": 32000,
+      "firearms_civilian_2017": 3000,
+      "firearms_per_100": 8.5,
+      "homicides": 10,
+      "homicides_year": 2016,
+      "homicides_per_100k": 31.25
+    },
+    {
+      "iso3": "MAR",
+      "country": "Morocco",
+      "region": "Africa",
+      "subregion": "Northern Africa",
+      "population_2017": 35241000,
+      "firearms_civilian_2017": 1690000,
+      "firearms_per_100": 4.8,
+      "homicides": 635,
+      "homicides_year": 2024,
+      "homicides_per_100k": 1.8
+    },
+    {
+      "iso3": "MCO",
+      "country": "Monaco",
+      "region": "Europe",
+      "subregion": "Western Europe",
+      "population_2017": 38000,
+      "firearms_civilian_2017": 7000,
+      "firearms_per_100": 19.6,
+      "homicides": 0,
+      "homicides_year": 2008,
+      "homicides_per_100k": 0.0
+    },
+    {
+      "iso3": "MDA",
+      "country": "Moldova, Republic of",
+      "region": "Europe",
+      "subregion": "Eastern Europe",
+      "population_2017": 4055000,
+      "firearms_civilian_2017": 121000,
+      "firearms_per_100": 3.0,
+      "homicides": 78,
+      "homicides_year": 2023,
+      "homicides_per_100k": 1.92
+    },
+    {
+      "iso3": "MDG",
+      "country": "Madagascar",
+      "region": "Africa",
+      "subregion": "Eastern Africa",
+      "population_2017": 25613000,
+      "firearms_civilian_2017": 168000,
+      "firearms_per_100": 0.7,
+      "homicides": null,
+      "homicides_year": null,
+      "homicides_per_100k": null
+    },
+    {
+      "iso3": "MDV",
+      "country": "Maldives",
+      "region": "Asia",
+      "subregion": "Southern Asia",
+      "population_2017": 376000,
+      "firearms_civilian_2017": 23000,
+      "firearms_per_100": 6.2,
+      "homicides": 3,
+      "homicides_year": 2019,
+      "homicides_per_100k": 0.8
+    },
+    {
+      "iso3": "MEX",
+      "country": "Mexico",
+      "region": "Americas",
+      "subregion": "Central America",
+      "population_2017": 130223000,
+      "firearms_civilian_2017": 16809000,
+      "firearms_per_100": 12.9,
+      "homicides": 32252,
+      "homicides_year": 2023,
+      "homicides_per_100k": 24.77
+    },
+    {
+      "iso3": "MHL",
+      "country": "Marshall Islands",
+      "region": "Oceania",
+      "subregion": "Melanesia",
+      "population_2017": 53000,
+      "firearms_civilian_2017": 300,
+      "firearms_per_100": 0.5,
+      "homicides": 2,
+      "homicides_year": 1994,
+      "homicides_per_100k": 3.77
+    },
+    {
+      "iso3": "MKD",
+      "country": "Macedonia, Former Yugoslav Republic of",
+      "region": "Europe",
+      "subregion": "Southern Europe",
+      "population_2017": 2083000,
+      "firearms_civilian_2017": 621000,
+      "firearms_per_100": 29.8,
+      "homicides": 28,
+      "homicides_year": 2023,
+      "homicides_per_100k": 1.34
+    },
+    {
+      "iso3": "MLI",
+      "country": "Mali",
+      "region": "Africa",
+      "subregion": "Western Africa",
+      "population_2017": 18690000,
+      "firearms_civilian_2017": 206000,
+      "firearms_per_100": 1.1,
+      "homicides": null,
+      "homicides_year": null,
+      "homicides_per_100k": null
+    },
+    {
+      "iso3": "MLT",
+      "country": "Malta",
+      "region": "Europe",
+      "subregion": "Southern Europe",
+      "population_2017": 421000,
+      "firearms_civilian_2017": 119000,
+      "firearms_per_100": 28.3,
+      "homicides": 3,
+      "homicides_year": 2023,
+      "homicides_per_100k": 0.71
+    },
+    {
+      "iso3": "MMR",
+      "country": "Myanmar",
+      "region": "Asia",
+      "subregion": "South-eastern Asia",
+      "population_2017": 54836000,
+      "firearms_civilian_2017": 877000,
+      "firearms_per_100": 1.6,
+      "homicides": 1394,
+      "homicides_year": 2023,
+      "homicides_per_100k": 2.54
+    },
+    {
+      "iso3": "MNE",
+      "country": "Montenegro",
+      "region": "Europe",
+      "subregion": "Southern Europe",
+      "population_2017": 626000,
+      "firearms_civilian_2017": 245000,
+      "firearms_per_100": 39.1,
+      "homicides": 5,
+      "homicides_year": 2023,
+      "homicides_per_100k": 0.8
+    },
+    {
+      "iso3": "MNG",
+      "country": "Mongolia",
+      "region": "Asia",
+      "subregion": "Eastern Asia",
+      "population_2017": 3052000,
+      "firearms_civilian_2017": 242000,
+      "firearms_per_100": 7.9,
+      "homicides": 196,
+      "homicides_year": 2024,
+      "homicides_per_100k": 6.42
+    },
+    {
+      "iso3": "MNP",
+      "country": "Northern Mariana Islands",
+      "region": "Oceania",
+      "subregion": "Micronesia",
+      "population_2017": 56000,
+      "firearms_civilian_2017": 1000,
+      "firearms_per_100": 2.6,
+      "homicides": null,
+      "homicides_year": null,
+      "homicides_per_100k": null
+    },
+    {
+      "iso3": "MOZ",
+      "country": "Mozambique",
+      "region": "Africa",
+      "subregion": "Eastern Africa",
+      "population_2017": 29538000,
+      "firearms_civilian_2017": 1337000,
+      "firearms_per_100": 4.5,
+      "homicides": 849,
+      "homicides_year": 2011,
+      "homicides_per_100k": 2.87
+    },
+    {
+      "iso3": "MRT",
+      "country": "Mauritania",
+      "region": "Africa",
+      "subregion": "Western Africa",
+      "population_2017": 4266000,
+      "firearms_civilian_2017": 120000,
+      "firearms_per_100": 2.8,
+      "homicides": 46,
+      "homicides_year": 2020,
+      "homicides_per_100k": 1.08
+    },
+    {
+      "iso3": "MSR",
+      "country": "Montserrat",
+      "region": "Americas",
+      "subregion": "Caribbean",
+      "population_2017": 5000,
+      "firearms_civilian_2017": 300,
+      "firearms_per_100": 5.4,
+      "homicides": 0,
+      "homicides_year": 2018,
+      "homicides_per_100k": 0.0
+    },
+    {
+      "iso3": "MTQ",
+      "country": "Martinique",
+      "region": "Americas",
+      "subregion": "Caribbean",
+      "population_2017": 396000,
+      "firearms_civilian_2017": 34000,
+      "firearms_per_100": 8.5,
+      "homicides": 11,
+      "homicides_year": 2009,
+      "homicides_per_100k": 2.78
+    },
+    {
+      "iso3": "MUS",
+      "country": "Mauritius",
+      "region": "Africa",
+      "subregion": "Eastern Africa",
+      "population_2017": 1281000,
+      "firearms_civilian_2017": 106000,
+      "firearms_per_100": 8.3,
+      "homicides": 29,
+      "homicides_year": 2022,
+      "homicides_per_100k": 2.26
+    },
+    {
+      "iso3": "MWI",
+      "country": "Malawi",
+      "region": "Africa",
+      "subregion": "Eastern Africa",
+      "population_2017": 18299000,
+      "firearms_civilian_2017": 47000,
+      "firearms_per_100": 0.3,
+      "homicides": 279,
+      "homicides_year": 2012,
+      "homicides_per_100k": 1.52
+    },
+    {
+      "iso3": "MYS",
+      "country": "Malaysia",
+      "region": "Asia",
+      "subregion": "South-eastern Asia",
+      "population_2017": 31164000,
+      "firearms_civilian_2017": 217000,
+      "firearms_per_100": 0.7,
+      "homicides": 258,
+      "homicides_year": 2023,
+      "homicides_per_100k": 0.83
+    },
+    {
+      "iso3": "MYT",
+      "country": "Mayotte",
+      "region": "Africa",
+      "subregion": "Sub-Saharan Africa",
+      "population_2017": null,
+      "firearms_civilian_2017": null,
+      "firearms_per_100": null,
+      "homicides": 12,
+      "homicides_year": 2009,
+      "homicides_per_100k": null
+    },
+    {
+      "iso3": "NAM",
+      "country": "Namibia",
+      "region": "Africa",
+      "subregion": "Southern Africa",
+      "population_2017": 2569000,
+      "firearms_civilian_2017": 396000,
+      "firearms_per_100": 15.4,
+      "homicides": 315,
+      "homicides_year": 2021,
+      "homicides_per_100k": 12.26
+    },
+    {
+      "iso3": "NCL",
+      "country": "New Caledonia",
+      "region": "Oceania",
+      "subregion": "Melanesia",
+      "population_2017": 270000,
+      "firearms_civilian_2017": 115000,
+      "firearms_per_100": 42.5,
+      "homicides": 8,
+      "homicides_year": 2009,
+      "homicides_per_100k": 2.96
+    },
+    {
+      "iso3": "NCY",
+      "country": "Cyprus, North",
+      "region": "Asia",
+      "subregion": "Western Asia",
+      "population_2017": 349000,
+      "firearms_civilian_2017": 61000,
+      "firearms_per_100": 17.4,
+      "homicides": null,
+      "homicides_year": null,
+      "homicides_per_100k": null
+    },
+    {
+      "iso3": "NER",
+      "country": "Niger",
+      "region": "Africa",
+      "subregion": "Western Africa",
+      "population_2017": 21564000,
+      "firearms_civilian_2017": 117000,
+      "firearms_per_100": 0.5,
+      "homicides": 788,
+      "homicides_year": 2012,
+      "homicides_per_100k": 3.65
+    },
+    {
+      "iso3": "NGA",
+      "country": "Nigeria",
+      "region": "Africa",
+      "subregion": "Western Africa",
+      "population_2017": 191836000,
+      "firearms_civilian_2017": 6154000,
+      "firearms_per_100": 3.2,
+      "homicides": 35884,
+      "homicides_year": 2023,
+      "homicides_per_100k": 18.71
+    },
+    {
+      "iso3": "NIC",
+      "country": "Nicaragua",
+      "region": "Americas",
+      "subregion": "Central America",
+      "population_2017": 6218000,
+      "firearms_civilian_2017": 323000,
+      "firearms_per_100": 5.2,
+      "homicides": 754,
+      "homicides_year": 2021,
+      "homicides_per_100k": 12.13
+    },
+    {
+      "iso3": "NIR",
+      "country": "Northern Ireland",
+      "region": "Europe",
+      "subregion": "Northern Ireland",
+      "population_2017": 1873000,
+      "firearms_civilian_2017": 206000,
+      "firearms_per_100": 11.0,
+      "homicides": null,
+      "homicides_year": null,
+      "homicides_per_100k": null
+    },
+    {
+      "iso3": "NLD",
+      "country": "Netherlands",
+      "region": "Europe",
+      "subregion": "Western Europe",
+      "population_2017": 17033000,
+      "firearms_civilian_2017": 442000,
+      "firearms_per_100": 2.6,
+      "homicides": 125,
+      "homicides_year": 2023,
+      "homicides_per_100k": 0.73
+    },
+    {
+      "iso3": "NOR",
+      "country": "Norway",
+      "region": "Europe",
+      "subregion": "Northern Europe",
+      "population_2017": 5331000,
+      "firearms_civilian_2017": 1537000,
+      "firearms_per_100": 28.8,
+      "homicides": 40,
+      "homicides_year": 2023,
+      "homicides_per_100k": 0.75
+    },
+    {
+      "iso3": "NPL",
+      "country": "Nepal",
+      "region": "Asia",
+      "subregion": "Southern Asia",
+      "population_2017": 29187000,
+      "firearms_civilian_2017": 444000,
+      "firearms_per_100": 1.5,
+      "homicides": 617,
+      "homicides_year": 2020,
+      "homicides_per_100k": 2.11
+    },
+    {
+      "iso3": "NZL",
+      "country": "New Zealand",
+      "region": "Oceania",
+      "subregion": "Australia/New Zealand",
+      "population_2017": 4605000,
+      "firearms_civilian_2017": 1212000,
+      "firearms_per_100": 26.3,
+      "homicides": 75,
+      "homicides_year": 2022,
+      "homicides_per_100k": 1.63
+    },
+    {
+      "iso3": "OMN",
+      "country": "Oman",
+      "region": "Asia",
+      "subregion": "Western Asia",
+      "population_2017": 4741000,
+      "firearms_civilian_2017": 792000,
+      "firearms_per_100": 16.7,
+      "homicides": 7,
+      "homicides_year": 2023,
+      "homicides_per_100k": 0.15
+    },
+    {
+      "iso3": "PAK",
+      "country": "Pakistan",
+      "region": "Asia",
+      "subregion": "Southern Asia",
+      "population_2017": 196744000,
+      "firearms_civilian_2017": 43917000,
+      "firearms_per_100": 22.3,
+      "homicides": 10729,
+      "homicides_year": 2023,
+      "homicides_per_100k": 5.45
+    },
+    {
+      "iso3": "PAN",
+      "country": "Panama",
+      "region": "Americas",
+      "subregion": "Central America",
+      "population_2017": 4051000,
+      "firearms_civilian_2017": 436000,
+      "firearms_per_100": 10.8,
+      "homicides": 522,
+      "homicides_year": 2023,
+      "homicides_per_100k": 12.89
+    },
+    {
+      "iso3": "PER",
+      "country": "Peru",
+      "region": "Americas",
+      "subregion": "South America",
+      "population_2017": 32166000,
+      "firearms_civilian_2017": 633000,
+      "firearms_per_100": 2.0,
+      "homicides": 2853,
+      "homicides_year": 2021,
+      "homicides_per_100k": 8.87
+    },
+    {
+      "iso3": "PHL",
+      "country": "Philippines",
+      "region": "Asia",
+      "subregion": "South-eastern Asia",
+      "population_2017": 103797000,
+      "firearms_civilian_2017": 3776000,
+      "firearms_per_100": 3.6,
+      "homicides": 4995,
+      "homicides_year": 2023,
+      "homicides_per_100k": 4.81
+    },
+    {
+      "iso3": "PLW",
+      "country": "Palau",
+      "region": "Oceania",
+      "subregion": "Melanesia",
+      "population_2017": 22000,
+      "firearms_civilian_2017": 100,
+      "firearms_per_100": 0.5,
+      "homicides": 2,
+      "homicides_year": 2018,
+      "homicides_per_100k": 9.09
+    },
+    {
+      "iso3": "PNG",
+      "country": "Papua New Guinea",
+      "region": "Oceania",
+      "subregion": "Melanesia",
+      "population_2017": 7934000,
+      "firearms_civilian_2017": 79000,
+      "firearms_per_100": 1.0,
+      "homicides": 713,
+      "homicides_year": 2010,
+      "homicides_per_100k": 8.99
+    },
+    {
+      "iso3": "PNT",
+      "country": "Puntland",
+      "region": "Africa",
+      "subregion": "Eastern Africa",
+      "population_2017": 1995000,
+      "firearms_civilian_2017": 246000,
+      "firearms_per_100": 12.3,
+      "homicides": null,
+      "homicides_year": null,
+      "homicides_per_100k": null
+    },
+    {
+      "iso3": "POL",
+      "country": "Poland",
+      "region": "Europe",
+      "subregion": "Eastern Europe",
+      "population_2017": 38564000,
+      "firearms_civilian_2017": 968000,
+      "firearms_per_100": 2.5,
+      "homicides": 311,
+      "homicides_year": 2023,
+      "homicides_per_100k": 0.81
+    },
+    {
+      "iso3": "PRI",
+      "country": "Puerto Rico",
+      "region": "Americas",
+      "subregion": "Caribbean",
+      "population_2017": 3679000,
+      "firearms_civilian_2017": 422000,
+      "firearms_per_100": 11.5,
+      "homicides": 489,
+      "homicides_year": 2024,
+      "homicides_per_100k": 13.29
+    },
+    {
+      "iso3": "PRK",
+      "country": "Korea, DPR (North)",
+      "region": "Asia",
+      "subregion": "Eastern Asia",
+      "population_2017": 25405000,
+      "firearms_civilian_2017": 76000,
+      "firearms_per_100": 0.3,
+      "homicides": null,
+      "homicides_year": null,
+      "homicides_per_100k": null
+    },
+    {
+      "iso3": "PRT",
+      "country": "Portugal",
+      "region": "Europe",
+      "subregion": "Southern Europe",
+      "population_2017": 10265000,
+      "firearms_civilian_2017": 2186000,
+      "firearms_per_100": 21.3,
+      "homicides": 75,
+      "homicides_year": 2022,
+      "homicides_per_100k": 0.73
+    },
+    {
+      "iso3": "PRY",
+      "country": "Paraguay",
+      "region": "Americas",
+      "subregion": "South America",
+      "population_2017": 6812000,
+      "firearms_civilian_2017": 1140000,
+      "firearms_per_100": 16.7,
+      "homicides": 464,
+      "homicides_year": 2023,
+      "homicides_per_100k": 6.81
+    },
+    {
+      "iso3": "PSE",
+      "country": "Palestinian Territories",
+      "region": "Asia",
+      "subregion": "Western Asia",
+      "population_2017": 4952000,
+      "firearms_civilian_2017": 56000,
+      "firearms_per_100": 1.1,
+      "homicides": 33,
+      "homicides_year": 2022,
+      "homicides_per_100k": 0.67
+    },
+    {
+      "iso3": "PYF",
+      "country": "French Polynesia",
+      "region": "Oceania",
+      "subregion": "Polynesia",
+      "population_2017": 289000,
+      "firearms_civilian_2017": 7000,
+      "firearms_per_100": 2.5,
+      "homicides": 1,
+      "homicides_year": 2009,
+      "homicides_per_100k": 0.35
+    },
+    {
+      "iso3": "QAT",
+      "country": "Qatar",
+      "region": "Asia",
+      "subregion": "Western Asia",
+      "population_2017": 2338000,
+      "firearms_civilian_2017": 390000,
+      "firearms_per_100": 16.7,
+      "homicides": 2,
+      "homicides_year": 2022,
+      "homicides_per_100k": 0.09
+    },
+    {
+      "iso3": "REU",
+      "country": "Réunion",
+      "region": "Africa",
+      "subregion": "Eastern Africa",
+      "population_2017": 873000,
+      "firearms_civilian_2017": 171000,
+      "firearms_per_100": 19.6,
+      "homicides": 15,
+      "homicides_year": 2009,
+      "homicides_per_100k": 1.72
+    },
+    {
+      "iso3": "ROU",
+      "country": "Romania",
+      "region": "Europe",
+      "subregion": "Eastern Europe",
+      "population_2017": 19238000,
+      "firearms_civilian_2017": 506000,
+      "firearms_per_100": 2.6,
+      "homicides": 213,
+      "homicides_year": 2024,
+      "homicides_per_100k": 1.11
+    },
+    {
+      "iso3": "RUS",
+      "country": "Russian Federation",
+      "region": "Europe",
+      "subregion": "Eastern Europe",
+      "population_2017": 143375000,
+      "firearms_civilian_2017": 17620000,
+      "firearms_per_100": 12.3,
+      "homicides": 11327,
+      "homicides_year": 2024,
+      "homicides_per_100k": 7.9
+    },
+    {
+      "iso3": "RWA",
+      "country": "Rwanda",
+      "region": "Africa",
+      "subregion": "Eastern Africa",
+      "population_2017": 12160000,
+      "firearms_civilian_2017": 66000,
+      "firearms_per_100": 0.5,
+      "homicides": 472,
+      "homicides_year": 2020,
+      "homicides_per_100k": 3.88
+    },
+    {
+      "iso3": "SAU",
+      "country": "Saudi Arabia",
+      "region": "Asia",
+      "subregion": "Western Asia",
+      "population_2017": 32743000,
+      "firearms_civilian_2017": 5468000,
+      "firearms_per_100": 16.7,
+      "homicides": 285,
+      "homicides_year": 2019,
+      "homicides_per_100k": 0.87
+    },
+    {
+      "iso3": "SCO",
+      "country": "Scotland",
+      "region": "Europe",
+      "subregion": "Northern Europe",
+      "population_2017": 5436000,
+      "firearms_civilian_2017": 305000,
+      "firearms_per_100": 5.6,
+      "homicides": null,
+      "homicides_year": null,
+      "homicides_per_100k": null
+    },
+    {
+      "iso3": "SDN",
+      "country": "Sudan",
+      "region": "Africa",
+      "subregion": "Northern Africa",
+      "population_2017": 42166000,
+      "firearms_civilian_2017": 2768000,
+      "firearms_per_100": 6.6,
+      "homicides": null,
+      "homicides_year": null,
+      "homicides_per_100k": null
+    },
+    {
+      "iso3": "SEN",
+      "country": "Senegal",
+      "region": "Africa",
+      "subregion": "Western Africa",
+      "population_2017": 16054000,
+      "firearms_civilian_2017": 323000,
+      "firearms_per_100": 2.0,
+      "homicides": null,
+      "homicides_year": null,
+      "homicides_per_100k": null
+    },
+    {
+      "iso3": "SGP",
+      "country": "Singapore",
+      "region": "Asia",
+      "subregion": "South-eastern Asia",
+      "population_2017": 5785000,
+      "firearms_civilian_2017": 20000,
+      "firearms_per_100": 0.3,
+      "homicides": 4,
+      "homicides_year": 2023,
+      "homicides_per_100k": 0.07
+    },
+    {
+      "iso3": "SHN",
+      "country": "Saint Helena",
+      "region": "Africa",
+      "subregion": "Sub-Saharan Africa",
+      "population_2017": null,
+      "firearms_civilian_2017": null,
+      "firearms_per_100": null,
+      "homicides": 0,
+      "homicides_year": 2009,
+      "homicides_per_100k": null
+    },
+    {
+      "iso3": "SLB",
+      "country": "Solomon Islands",
+      "region": "Oceania",
+      "subregion": "Melanesia",
+      "population_2017": 606000,
+      "firearms_civilian_2017": 1000,
+      "firearms_per_100": 0.2,
+      "homicides": 19,
+      "homicides_year": 2008,
+      "homicides_per_100k": 3.14
+    },
+    {
+      "iso3": "SLD",
+      "country": "Somaliland",
+      "region": "Africa",
+      "subregion": "Eastern Africa",
+      "population_2017": 3823000,
+      "firearms_civilian_2017": 456000,
+      "firearms_per_100": 11.9,
+      "homicides": null,
+      "homicides_year": null,
+      "homicides_per_100k": null
+    },
+    {
+      "iso3": "SLE",
+      "country": "Sierra Leone",
+      "region": "Africa",
+      "subregion": "Western Africa",
+      "population_2017": 6733000,
+      "firearms_civilian_2017": 35000,
+      "firearms_per_100": 0.5,
+      "homicides": 176,
+      "homicides_year": 2020,
+      "homicides_per_100k": 2.61
+    },
+    {
+      "iso3": "SLV",
+      "country": "El Salvador",
+      "region": "Americas",
+      "subregion": "Central America",
+      "population_2017": 6167000,
+      "firearms_civilian_2017": 737000,
+      "firearms_per_100": 12.0,
+      "homicides": 496,
+      "homicides_year": 2022,
+      "homicides_per_100k": 8.04
+    },
+    {
+      "iso3": "SMR",
+      "country": "San Marino",
+      "region": "Europe",
+      "subregion": "Southern Europe",
+      "population_2017": 32000,
+      "firearms_civilian_2017": 5000,
+      "firearms_per_100": 14.4,
+      "homicides": 0,
+      "homicides_year": 2011,
+      "homicides_per_100k": 0.0
+    },
+    {
+      "iso3": "SOM",
+      "country": "Somalia (South Central)",
+      "region": "Africa",
+      "subregion": "Eastern Africa",
+      "population_2017": 9225000,
+      "firearms_civilian_2017": 1145000,
+      "firearms_per_100": 12.4,
+      "homicides": null,
+      "homicides_year": null,
+      "homicides_per_100k": null
+    },
+    {
+      "iso3": "SPM",
+      "country": "Saint Pierre and Miquelon",
+      "region": "Americas",
+      "subregion": "Northern America",
+      "population_2017": null,
+      "firearms_civilian_2017": null,
+      "firearms_per_100": null,
+      "homicides": 1,
+      "homicides_year": 2009,
+      "homicides_per_100k": null
+    },
+    {
+      "iso3": "SRB",
+      "country": "Serbia",
+      "region": "Europe",
+      "subregion": "Southern Europe",
+      "population_2017": 6946000,
+      "firearms_civilian_2017": 2719000,
+      "firearms_per_100": 39.1,
+      "homicides": 89,
+      "homicides_year": 2023,
+      "homicides_per_100k": 1.28
+    },
+    {
+      "iso3": "SSD",
+      "country": "South Sudan",
+      "region": "Africa",
+      "subregion": "Eastern Africa",
+      "population_2017": 13096000,
+      "firearms_civilian_2017": 1255000,
+      "firearms_per_100": 9.6,
+      "homicides": 1504,
+      "homicides_year": 2012,
+      "homicides_per_100k": 11.48
+    },
+    {
+      "iso3": "STP",
+      "country": "São Tomé and Principe",
+      "region": "Africa",
+      "subregion": "Middle Africa",
+      "population_2017": 198000,
+      "firearms_civilian_2017": 7000,
+      "firearms_per_100": 3.4,
+      "homicides": 6,
+      "homicides_year": 2011,
+      "homicides_per_100k": 3.03
+    },
+    {
+      "iso3": "SUR",
+      "country": "Suriname",
+      "region": "Americas",
+      "subregion": "South America",
+      "population_2017": 552000,
+      "firearms_civilian_2017": 88000,
+      "firearms_per_100": 15.9,
+      "homicides": 41,
+      "homicides_year": 2023,
+      "homicides_per_100k": 7.43
+    },
+    {
+      "iso3": "SVK",
+      "country": "Slovakia",
+      "region": "Europe",
+      "subregion": "Eastern Europe",
+      "population_2017": 5432000,
+      "firearms_civilian_2017": 355000,
+      "firearms_per_100": 6.5,
+      "homicides": 62,
+      "homicides_year": 2023,
+      "homicides_per_100k": 1.14
+    },
+    {
+      "iso3": "SVN",
+      "country": "Slovenia",
+      "region": "Europe",
+      "subregion": "Southern Europe",
+      "population_2017": 2071000,
+      "firearms_civilian_2017": 324000,
+      "firearms_per_100": 15.6,
+      "homicides": 12,
+      "homicides_year": 2023,
+      "homicides_per_100k": 0.58
+    },
+    {
+      "iso3": "SWE",
+      "country": "Sweden",
+      "region": "Europe",
+      "subregion": "Northern Europe",
+      "population_2017": 9921000,
+      "firearms_civilian_2017": 2296000,
+      "firearms_per_100": 23.1,
+      "homicides": 121,
+      "homicides_year": 2023,
+      "homicides_per_100k": 1.22
+    },
+    {
+      "iso3": "SWZ",
+      "country": "Swaziland",
+      "region": "Africa",
+      "subregion": "Southern Africa",
+      "population_2017": 1320000,
+      "firearms_civilian_2017": 64000,
+      "firearms_per_100": 4.8,
+      "homicides": 151,
+      "homicides_year": 2021,
+      "homicides_per_100k": 11.44
+    },
+    {
+      "iso3": "SXM",
+      "country": "Sint Maarten (Netherlands)",
+      "region": "Americas",
+      "subregion": "Caribbean",
+      "population_2017": 40000,
+      "firearms_civilian_2017": 2000,
+      "firearms_per_100": 4.2,
+      "homicides": null,
+      "homicides_year": null,
+      "homicides_per_100k": null
+    },
+    {
+      "iso3": "SYC",
+      "country": "Seychelles",
+      "region": "Africa",
+      "subregion": "Eastern Africa",
+      "population_2017": 98000,
+      "firearms_civilian_2017": 4000,
+      "firearms_per_100": 4.1,
+      "homicides": 10,
+      "homicides_year": 2022,
+      "homicides_per_100k": 10.2
+    },
+    {
+      "iso3": "SYR",
+      "country": "Syrian Arab Republic",
+      "region": "Asia",
+      "subregion": "Western Asia",
+      "population_2017": 18907000,
+      "firearms_civilian_2017": 1547000,
+      "firearms_per_100": 8.2,
+      "homicides": 463,
+      "homicides_year": 2010,
+      "homicides_per_100k": 2.45
+    },
+    {
+      "iso3": "TCA",
+      "country": "Turks and Caicos Islands",
+      "region": "Americas",
+      "subregion": "Caribbean",
+      "population_2017": 35000,
+      "firearms_civilian_2017": 1000,
+      "firearms_per_100": 3.3,
+      "homicides": 35,
+      "homicides_year": 2022,
+      "homicides_per_100k": 100.0
+    },
+    {
+      "iso3": "TCD",
+      "country": "Chad",
+      "region": "Africa",
+      "subregion": "Middle Africa",
+      "population_2017": 14965000,
+      "firearms_civilian_2017": 151000,
+      "firearms_per_100": 1.0,
+      "homicides": null,
+      "homicides_year": null,
+      "homicides_per_100k": null
+    },
+    {
+      "iso3": "TGO",
+      "country": "Togo",
+      "region": "Africa",
+      "subregion": "Western Africa",
+      "population_2017": 7692000,
+      "firearms_civilian_2017": 58000,
+      "firearms_per_100": 0.8,
+      "homicides": null,
+      "homicides_year": null,
+      "homicides_per_100k": null
+    },
+    {
+      "iso3": "THA",
+      "country": "Thailand",
+      "region": "Asia",
+      "subregion": "South-eastern Asia",
+      "population_2017": 68298000,
+      "firearms_civilian_2017": 10342000,
+      "firearms_per_100": 15.1,
+      "homicides": 3307,
+      "homicides_year": 2011,
+      "homicides_per_100k": 4.84
+    },
+    {
+      "iso3": "TJK",
+      "country": "Tajikistan",
+      "region": "Asia",
+      "subregion": "Central Asia",
+      "population_2017": 8858000,
+      "firearms_civilian_2017": 37000,
+      "firearms_per_100": 0.4,
+      "homicides": 87,
+      "homicides_year": 2020,
+      "homicides_per_100k": 0.98
+    },
+    {
+      "iso3": "TKM",
+      "country": "Turkmenistan",
+      "region": "Asia",
+      "subregion": "Central Asia",
+      "population_2017": 5503000,
+      "firearms_civilian_2017": 23000,
+      "firearms_per_100": 0.4,
+      "homicides": 63,
+      "homicides_year": 2015,
+      "homicides_per_100k": 1.14
+    },
+    {
+      "iso3": "TLS",
+      "country": "Timor-Leste (East Timor)",
+      "region": "Asia",
+      "subregion": "South-eastern Asia",
+      "population_2017": 1237000,
+      "firearms_civilian_2017": 3000,
+      "firearms_per_100": 0.3,
+      "homicides": 49,
+      "homicides_year": 2015,
+      "homicides_per_100k": 3.96
+    },
+    {
+      "iso3": "TON",
+      "country": "Tonga",
+      "region": "Oceania",
+      "subregion": "Polynesia",
+      "population_2017": 108000,
+      "firearms_civilian_2017": 9000,
+      "firearms_per_100": 8.0,
+      "homicides": 1,
+      "homicides_year": 2019,
+      "homicides_per_100k": 0.93
+    },
+    {
+      "iso3": "TTO",
+      "country": "Trinidad and Tobago",
+      "region": "Americas",
+      "subregion": "Caribbean",
+      "population_2017": 1369000,
+      "firearms_civilian_2017": 43000,
+      "firearms_per_100": 3.2,
+      "homicides": 605,
+      "homicides_year": 2022,
+      "homicides_per_100k": 44.19
+    },
+    {
+      "iso3": "TUN",
+      "country": "Tunisia",
+      "region": "Africa",
+      "subregion": "Northern Africa",
+      "population_2017": 11495000,
+      "firearms_civilian_2017": 123000,
+      "firearms_per_100": 1.1,
+      "homicides": 562,
+      "homicides_year": 2020,
+      "homicides_per_100k": 4.89
+    },
+    {
+      "iso3": "TUR",
+      "country": "Turkey",
+      "region": "Asia",
+      "subregion": "Western Asia",
+      "population_2017": 80418000,
+      "firearms_civilian_2017": 13249000,
+      "firearms_per_100": 16.5,
+      "homicides": 2817,
+      "homicides_year": 2023,
+      "homicides_per_100k": 3.5
+    },
+    {
+      "iso3": "TUV",
+      "country": "Tuvalu",
+      "region": "Oceania",
+      "subregion": "Polynesia",
+      "population_2017": 10000,
+      "firearms_civilian_2017": 100,
+      "firearms_per_100": 1.2,
+      "homicides": 0,
+      "homicides_year": 2019,
+      "homicides_per_100k": 0.0
+    },
+    {
+      "iso3": "TWN",
+      "country": "Taiwan (Rep. of China)",
+      "region": "Asia",
+      "subregion": "Eastern Asia",
+      "population_2017": 23405000,
+      "firearms_civilian_2017": 10000,
+      "firearms_per_100": 0.0,
+      "homicides": null,
+      "homicides_year": null,
+      "homicides_per_100k": null
+    },
+    {
+      "iso3": "TZA",
+      "country": "Tanzania, United Republic of",
+      "region": "Africa",
+      "subregion": "Eastern Africa",
+      "population_2017": 56878000,
+      "firearms_civilian_2017": 427000,
+      "firearms_per_100": 0.8,
+      "homicides": 2286,
+      "homicides_year": 2020,
+      "homicides_per_100k": 4.02
+    },
+    {
+      "iso3": "UGA",
+      "country": "Uganda",
+      "region": "Africa",
+      "subregion": "Eastern Africa",
+      "population_2017": 41653000,
+      "firearms_civilian_2017": 331000,
+      "firearms_per_100": 0.8,
+      "homicides": 4366,
+      "homicides_year": 2023,
+      "homicides_per_100k": 10.48
+    },
+    {
+      "iso3": "UKR",
+      "country": "Ukraine",
+      "region": "Europe",
+      "subregion": "Eastern Europe",
+      "population_2017": 44405000,
+      "firearms_civilian_2017": 4396000,
+      "firearms_per_100": 9.9,
+      "homicides": 1673,
+      "homicides_year": 2021,
+      "homicides_per_100k": 3.77
+    },
+    {
+      "iso3": "URY",
+      "country": "Uruguay",
+      "region": "Americas",
+      "subregion": "South America",
+      "population_2017": 3457000,
+      "firearms_civilian_2017": 1198000,
+      "firearms_per_100": 34.7,
+      "homicides": 381,
+      "homicides_year": 2023,
+      "homicides_per_100k": 11.02
+    },
+    {
+      "iso3": "USA",
+      "country": "United States of America",
+      "region": "Americas",
+      "subregion": "Northern America",
+      "population_2017": 326474000,
+      "firearms_civilian_2017": 393347000,
+      "firearms_per_100": 120.5,
+      "homicides": 19796,
+      "homicides_year": 2023,
+      "homicides_per_100k": 6.06
+    },
+    {
+      "iso3": "UZB",
+      "country": "Uzbekistan",
+      "region": "Asia",
+      "subregion": "Central Asia",
+      "population_2017": 30691000,
+      "firearms_civilian_2017": 127000,
+      "firearms_per_100": 0.4,
+      "homicides": 479,
+      "homicides_year": 2021,
+      "homicides_per_100k": 1.56
+    },
+    {
+      "iso3": "VAT",
+      "country": "Holy See",
+      "region": "Europe",
+      "subregion": "Southern Europe",
+      "population_2017": null,
+      "firearms_civilian_2017": null,
+      "firearms_per_100": null,
+      "homicides": 0,
+      "homicides_year": 2023,
+      "homicides_per_100k": null
+    },
+    {
+      "iso3": "VCT",
+      "country": "Saint Vincent and the Grenadines",
+      "region": "Americas",
+      "subregion": "Caribbean",
+      "population_2017": 110000,
+      "firearms_civilian_2017": 4000,
+      "firearms_per_100": 3.4,
+      "homicides": 52,
+      "homicides_year": 2023,
+      "homicides_per_100k": 47.27
+    },
+    {
+      "iso3": "VEN",
+      "country": "Venezuela, Bolivarian Republic of",
+      "region": "Americas",
+      "subregion": "South America",
+      "population_2017": 31926000,
+      "firearms_civilian_2017": 5895000,
+      "firearms_per_100": 18.5,
+      "homicides": 3568,
+      "homicides_year": 2022,
+      "homicides_per_100k": 11.18
+    },
+    {
+      "iso3": "VGB",
+      "country": "Virgin Islands (U.K.)",
+      "region": "Americas",
+      "subregion": "Caribbean",
+      "population_2017": 31000,
+      "firearms_civilian_2017": 300,
+      "firearms_per_100": 0.8,
+      "homicides": 2,
+      "homicides_year": 2006,
+      "homicides_per_100k": 6.45
+    },
+    {
+      "iso3": "VIR",
+      "country": "Virgin Islands (U.S.)",
+      "region": "Americas",
+      "subregion": "Caribbean",
+      "population_2017": 107000,
+      "firearms_civilian_2017": 18000,
+      "firearms_per_100": 16.6,
+      "homicides": 52,
+      "homicides_year": 2012,
+      "homicides_per_100k": 48.6
+    },
+    {
+      "iso3": "VNM",
+      "country": "Vietnam",
+      "region": "Asia",
+      "subregion": "South-eastern Asia",
+      "population_2017": 95415000,
+      "firearms_civilian_2017": 1562000,
+      "firearms_per_100": 1.6,
+      "homicides": 1358,
+      "homicides_year": 2011,
+      "homicides_per_100k": 1.42
+    },
+    {
+      "iso3": "VUT",
+      "country": "Vanuatu",
+      "region": "Oceania",
+      "subregion": "Melanesia",
+      "population_2017": 276000,
+      "firearms_civilian_2017": 11000,
+      "firearms_per_100": 3.9,
+      "homicides": 1,
+      "homicides_year": 2020,
+      "homicides_per_100k": 0.36
+    },
+    {
+      "iso3": "WSM",
+      "country": "Samoa",
+      "region": "Oceania",
+      "subregion": "Polynesia",
+      "population_2017": 196000,
+      "firearms_civilian_2017": 20000,
+      "firearms_per_100": 10.1,
+      "homicides": 13,
+      "homicides_year": 2018,
+      "homicides_per_100k": 6.63
+    },
+    {
+      "iso3": "XKS",
+      "country": "Kosovo",
+      "region": "Europe",
+      "subregion": "Southern Europe",
+      "population_2017": 1831000,
+      "firearms_civilian_2017": 436000,
+      "firearms_per_100": 23.8,
+      "homicides": null,
+      "homicides_year": null,
+      "homicides_per_100k": null
+    },
+    {
+      "iso3": "XKX",
+      "country": "Kosovo under UNSCR 1244",
+      "region": "Europe",
+      "subregion": "Southern Europe",
+      "population_2017": null,
+      "firearms_civilian_2017": null,
+      "firearms_per_100": null,
+      "homicides": 33,
+      "homicides_year": 2021,
+      "homicides_per_100k": null
+    },
+    {
+      "iso3": "YEM",
+      "country": "Yemen",
+      "region": "Asia",
+      "subregion": "Western Asia",
+      "population_2017": 28120000,
+      "firearms_civilian_2017": 14859000,
+      "firearms_per_100": 52.8,
+      "homicides": 1703,
+      "homicides_year": 2013,
+      "homicides_per_100k": 6.06
+    },
+    {
+      "iso3": "ZAF",
+      "country": "South Africa",
+      "region": "Africa",
+      "subregion": "Southern Africa",
+      "population_2017": 55436000,
+      "firearms_civilian_2017": 5351000,
+      "firearms_per_100": 9.7,
+      "homicides": 27272,
+      "homicides_year": 2022,
+      "homicides_per_100k": 49.2
+    },
+    {
+      "iso3": "ZMB",
+      "country": "Zambia",
+      "region": "Africa",
+      "subregion": "Eastern Africa",
+      "population_2017": 17238000,
+      "firearms_civilian_2017": 158000,
+      "firearms_per_100": 0.9,
+      "homicides": 853,
+      "homicides_year": 2015,
+      "homicides_per_100k": 4.95
+    },
+    {
+      "iso3": "ZWE",
+      "country": "Zimbabwe",
+      "region": "Africa",
+      "subregion": "Eastern Africa",
+      "population_2017": 16338000,
+      "firearms_civilian_2017": 455000,
+      "firearms_per_100": 2.8,
+      "homicides": 1086,
+      "homicides_year": 2022,
+      "homicides_per_100k": 6.65
+    }
+  ]
+}</script>
+<script>
+  const payload = JSON.parse(document.getElementById('payload').textContent);
+
+  // Hook up the source links from the data so the URL of record lives in the JSON.
+  document.getElementById('src-firearms').href = payload.sources.firearms.url;
+  document.getElementById('src-homicides').href = payload.sources.homicides.url_file;
+  document.getElementById('src-homicides-release').textContent = payload.sources.homicides.release;
+
+  const BAR_DEFAULT = '#5b8def';        // blue, all other countries
+  const BAR_GROUP   = '#888888';        // grey, sub-region aggregate buckets
+  const HIGHLIGHTS = {
+    CAN: '#e25c5c',                     // red
+    USA: '#ff9800',                     // orange — distinct from blue & red
+  };
+
+  const charts = {};
+
+  // Aggregate a list of below-threshold countries into per-sub-region rows.
+  // The aggregate metric for per-capita fields is recomputed from summed
+  // numerator and summed population, *not* averaged across countries — that
+  // matches how a population-weighted regional rate should be computed.
+  function aggregateBySubregion(rows) {
+    const groups = {};
+    for (const r of rows) {
+      const key = r.subregion || r.region || 'Other';
+      if (!groups[key]) {
+        groups[key] = { subregion: key, members: [], pop: 0, firearms: 0, homicides: 0,
+                        firearms_n: 0, homicides_n: 0 };
+      }
+      const g = groups[key];
+      g.members.push(r);
+      if (r.population_2017 != null) g.pop += r.population_2017;
+      if (r.firearms_civilian_2017 != null) {
+        g.firearms += r.firearms_civilian_2017; g.firearms_n += 1;
+      }
+      if (r.homicides != null) {
+        g.homicides += r.homicides; g.homicides_n += 1;
+      }
+    }
+    return Object.values(groups).map(g => ({
+      iso3: 'GROUP_' + g.subregion,
+      country: `${g.subregion} (small, n=${g.members.length})`,
+      region: null,
+      subregion: g.subregion,
+      population_2017: g.pop || null,
+      firearms_civilian_2017: g.firearms_n ? g.firearms : null,
+      firearms_per_100: (g.firearms_n && g.pop) ? +(g.firearms / g.pop * 100).toFixed(2) : null,
+      homicides: g.homicides_n ? g.homicides : null,
+      homicides_year: null,
+      homicides_per_100k: (g.homicides_n && g.pop) ? +(g.homicides / g.pop * 100000).toFixed(2) : null,
+      _isGroup: true,
+      _memberCount: g.members.length,
+    }));
+  }
+
+  // Sort countries by `field` desc, drop nulls, apply min-population gate,
+  // keep top-N, and ensure all highlighted countries are present — appended
+  // if they'd otherwise be cut. Pinned countries bypass the population gate.
+  // When grouping is on, below-threshold countries are merged into sub-region
+  // aggregate rows rather than dropped.
+  function viewFor(field) {
+    const topN = parseInt(document.getElementById('top-n').value, 10);
+    const minPop = parseInt(document.getElementById('min-pop').value, 10) || 0;
+    const grouping = document.getElementById('group-small').checked;
+    const pinnedSet = new Set(Object.keys(HIGHLIGHTS));
+
+    const withField = payload.countries.filter(r => r[field] != null);
+
+    let display;
+    if (minPop <= 0) {
+      // No gate — show every country with the field; grouping is a no-op.
+      display = withField.slice();
+    } else {
+      const above = withField.filter(
+        r => pinnedSet.has(r.iso3) ||
+             (r.population_2017 != null && r.population_2017 >= minPop));
+      const below = withField.filter(
+        r => !pinnedSet.has(r.iso3) &&
+             (r.population_2017 == null || r.population_2017 < minPop));
+      display = grouping
+        ? above.concat(aggregateBySubregion(below).filter(g => g[field] != null))
+        : above;
+    }
+
+    display.sort((a, b) => b[field] - a[field]);
+    const top = topN > 0 ? display.slice(0, topN) : display;
+
+    // Even if pinned countries got filtered out (e.g. they lack the field),
+    // they should still appear if at all possible. They normally pass the
+    // gate above, so this is a safety net.
+    for (const iso of pinnedSet) {
+      if (!top.some(r => r.iso3 === iso)) {
+        const pinned = withField.find(r => r.iso3 === iso);
+        if (pinned) top.push(pinned);
+      }
+    }
+    return top;
+  }
+
+  function colorsFor(rows) {
+    return rows.map(r => HIGHLIGHTS[r.iso3] || (r._isGroup ? BAR_GROUP : BAR_DEFAULT));
+  }
+
+  function baseOpts(yLabel, formatValue) {
+    return {
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: {
+        legend: { display: false },
+        tooltip: {
+          callbacks: {
+            label: (ctx) => {
+              const v = ctx.parsed.y;
+              if (v == null) return 'no data';
+              return formatValue ? formatValue(v, ctx) : v.toLocaleString();
+            },
+          },
+        },
+      },
+      scales: {
+        x: { ticks: { autoSkip: false, maxRotation: 90, minRotation: 60, font: { size: 10 } } },
+        y: { beginAtZero: true, title: { display: true, text: yLabel },
+             ticks: { callback: (v) => Number(v).toLocaleString() } },
+      },
+    };
+  }
+
+  function drawChart(canvasId, rows, field, yLabel, formatValue) {
+    const canvas = document.getElementById(canvasId);
+    if (charts[canvasId]) charts[canvasId].destroy();
+    charts[canvasId] = new Chart(canvas, {
+      type: 'bar',
+      data: {
+        labels: rows.map(r => r.country),
+        datasets: [{
+          data: rows.map(r => r[field]),
+          backgroundColor: colorsFor(rows),
+        }],
+      },
+      options: baseOpts(yLabel, formatValue),
+    });
+    // Make the chart canvas wide enough so country labels don't crowd.
+    const minPxPerBar = 22;
+    canvas.parentElement.style.minWidth = Math.max(800, rows.length * minPxPerBar) + 'px';
+  }
+
+  function render() {
+    const fmtInt = (v) => Math.round(v).toLocaleString();
+    const fmtFloat = (v) => v.toLocaleString(undefined, { maximumFractionDigits: 2 });
+    const fmtHomicide = (v, ctx) => {
+      const row = ctx.chart.data.__rows[ctx.dataIndex];
+      const tag = row._isGroup ? `${row._memberCount} countries, mixed years` : row.homicides_year;
+      return `${fmtInt(v)} (${tag})`;
+    };
+    const fmtHomicideRate = (v, ctx) => {
+      const row = ctx.chart.data.__rows[ctx.dataIndex];
+      const tag = row._isGroup ? `${row._memberCount} countries, mixed years` : row.homicides_year;
+      return `${fmtFloat(v)} per 100k (${tag})`;
+    };
+
+    // Stash the row arrays on each chart so tooltip callbacks can access homicide_year.
+    const firearmRows = viewFor('firearms_civilian_2017');
+    drawChart('chart-firearms', firearmRows,
+              'firearms_civilian_2017', 'count of civilian firearms', fmtInt);
+    charts['chart-firearms'].data.__rows = firearmRows;
+
+    const firearmsPer100Rows = viewFor('firearms_per_100');
+    drawChart('chart-firearms-per100', firearmsPer100Rows,
+              'firearms_per_100', 'civilian firearms per 100 persons', fmtFloat);
+    charts['chart-firearms-per100'].data.__rows = firearmsPer100Rows;
+
+    const homicideRows = viewFor('homicides');
+    drawChart('chart-homicides', homicideRows,
+              'homicides', 'victims of intentional homicide', fmtHomicide);
+    charts['chart-homicides'].data.__rows = homicideRows;
+
+    const homicidesPer100kRows = viewFor('homicides_per_100k');
+    drawChart('chart-homicides-per100k', homicidesPer100kRows,
+              'homicides_per_100k', 'homicide victims per 100,000 persons', fmtHomicideRate);
+    charts['chart-homicides-per100k'].data.__rows = homicidesPer100kRows;
+  }
+
+  document.getElementById('top-n').addEventListener('change', render);
+  document.getElementById('min-pop').addEventListener('change', render);
+  document.getElementById('group-small').addEventListener('change', render);
+  render();
+</script>
+
+</body>
+</html>

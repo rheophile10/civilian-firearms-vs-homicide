@@ -1,0 +1,14 @@
+# Python
+venv/
+__pycache__/
+*.pyc
+
+# Source data — download from the URLs in README.md to reproduce the build.
+# These are external public-domain inputs; we don't redistribute them in this repo.
+homicide_2025-11.xlsx
+SAS-BP-Civilian-held-firearms-annexe-REV1.pdf
+
+# Editor / OS junk
+.DS_Store
+.vscode/
+*.swp
